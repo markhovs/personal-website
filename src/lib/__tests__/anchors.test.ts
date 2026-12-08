@@ -3,65 +3,35 @@ import { describe, expect, it } from 'vitest';
 import { aboutMarkdown } from '@/data/about';
 import { createHeadingId, createUniqueHeadingIds } from '../anchors';
 
-function getAboutSectionTitles(markdown: string): string[] {
-  return Array.from(
-    markdown.matchAll(/^# (.+)$/gm),
-    (match) => match[1],
-  ).filter((title) => title !== 'Intro');
-}
-
 describe('createHeadingId', () => {
   it.each([
-    ['Some History', 'some-history'],
-    ['Travel / Geography', 'travel-geography'],
     ['Research & Development', 'research-and-development'],
-    ["Mark's Notes", 'marks-notes'],
+    ["Michael's Notes", 'michaels-notes'],
     ['Café Crème', 'cafe-creme'],
-  ])('creates stable ids for %s', (title, expected) => {
+    ['!!!', 'section'],
+  ])('creates a stable id for %s', (title, expected) => {
     expect(createHeadingId(title)).toBe(expected);
   });
 
-  it('falls back when a heading has no anchor-safe characters', () => {
-    expect(createHeadingId('!!!')).toBe('section');
-  });
-
+  // Deep links into the about page depend on these staying as they are.
   it('keeps the real about section ids stable', () => {
-    expect(
-      getAboutSectionTitles(aboutMarkdown).map((title) => [
-        title,
-        createHeadingId(title),
-      ]),
-    ).toEqual([
-      ['Some History', 'some-history'],
-      ['I Like', 'i-like'],
-      ['Travel / Geography', 'travel-geography'],
-      ['Fun Facts', 'fun-facts'],
-      ['I Dream Of', 'i-dream-of'],
-    ]);
+    const titles = Array.from(
+      aboutMarkdown.matchAll(/^# (.+)$/gm),
+      (match) => match[1],
+    ).filter((title) => title !== 'Intro');
+
+    expect(createUniqueHeadingIds(titles).join(' ')).toBe(
+      'some-history i-like travel-geography fun-facts i-dream-of',
+    );
   });
 });
 
 describe('createUniqueHeadingIds', () => {
-  it('deduplicates repeated heading ids predictably', () => {
-    expect(
-      createUniqueHeadingIds([
-        'Travel / Geography',
-        'Travel / Geography',
-        '!!!',
-        '!!!',
-      ]),
-    ).toEqual([
-      'travel-geography',
-      'travel-geography-2',
-      'section',
-      'section-2',
-    ]);
-  });
+  it('does not collide with an explicit numeric suffix or fallback id', () => {
+    const titles = 'Repeat|Repeat|Repeat 2|Repeat|!!!|Section|!!!'.split('|');
 
-  it('produces unique, non-empty ids for the real about headings', () => {
-    const ids = createUniqueHeadingIds(getAboutSectionTitles(aboutMarkdown));
-
-    expect(ids.every((id) => id.length > 0)).toBe(true);
-    expect(new Set(ids).size).toBe(ids.length);
+    expect(createUniqueHeadingIds(titles).join(' ')).toBe(
+      'repeat repeat-2 repeat-2-2 repeat-3 section section-2 section-3',
+    );
   });
 });

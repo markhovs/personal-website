@@ -4,47 +4,49 @@ import AboutContent from '@/components/About/Sections';
 import { SchemaGraph } from '@/components/Schema';
 import PageWrapper from '@/components/Template/PageWrapper';
 import { aboutMarkdown } from '@/data/about';
+import profile from '@/data/profile.json';
 import { createPageMetadata } from '@/lib/metadata';
-import {
-  breadcrumbNode,
-  HOME_URL,
-  profilePageNode,
-  SITE_URL,
-} from '@/lib/schema';
+import { publishedMarkdown } from '@/lib/published-markdown.mjs';
+import { profilePageNode, sectionPageNodes } from '@/lib/schema';
+import { AUTHOR_NAME } from '@/lib/utils';
 
-const ABOUT_URL = `${SITE_URL}/about/`;
+const ABOUT_DESCRIPTION = `Learn about ${AUTHOR_NAME} - ${profile.role} at ${profile.employer} bridging engineering and business.`;
 
-const ABOUT_DESCRIPTION =
-  'Learn about Mark Hovsepyan - Software Engineer, Data Scientist, and lifelong hobbyist building data-driven products.';
-
-export const metadata: Metadata = createPageMetadata({
+const pageMetadata = createPageMetadata({
   title: 'About',
   description: ABOUT_DESCRIPTION,
   path: '/about/',
 });
+const [firstName, ...lastNames] = AUTHOR_NAME.split(' ');
+
+// The page posts name as their author, so it is a profile, as Open Graph's
+// `article:author` expects.
+export const metadata: Metadata = {
+  ...pageMetadata,
+  openGraph: {
+    ...pageMetadata.openGraph,
+    type: 'profile',
+    firstName,
+    lastName: lastNames.join(' '),
+  },
+};
 
 export default function AboutPage() {
   return (
-    <PageWrapper mainClassName="page-main--wide">
+    <PageWrapper>
       <SchemaGraph
-        nodes={[
-          profilePageNode({
-            url: ABOUT_URL,
-            name: 'About',
-            description: ABOUT_DESCRIPTION,
-            hasBreadcrumb: true,
-          }),
-          breadcrumbNode(ABOUT_URL, [
-            { name: 'Home', url: HOME_URL },
-            { name: 'About', url: ABOUT_URL },
-          ]),
-        ]}
+        nodes={sectionPageNodes(
+          profilePageNode,
+          '/about/',
+          'About',
+          ABOUT_DESCRIPTION,
+        )}
       />
       <section className="about-page">
         <header className="about-header">
           <h1 className="page-title">About</h1>
         </header>
-        <AboutContent markdown={aboutMarkdown} />
+        <AboutContent markdown={publishedMarkdown(aboutMarkdown)} />
       </section>
     </PageWrapper>
   );

@@ -2,63 +2,68 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SchemaGraph } from '@/components/Schema';
 import PageWrapper from '@/components/Template/PageWrapper';
-import writing from '@/data/writing';
+import SectionNav from '@/components/Template/SectionNav';
 import { createPageMetadata } from '@/lib/metadata';
-import { getAllPosts } from '@/lib/posts';
 import {
   blogNode,
-  breadcrumbNode,
   collectionPageNode,
-  HOME_URL,
-  SITE_URL,
+  sectionPageNodes,
   WRITING_DESCRIPTION,
 } from '@/lib/schema';
-import { formatDate } from '@/lib/utils';
+import { smartQuotes } from '@/lib/typography';
+import { formatDate, withBasePath } from '@/lib/utils';
+import { getWritingItems, type WritingItem as Item } from '@/lib/writing';
 
-const WRITING_URL = `${SITE_URL}/writing/`;
+const writingMetadata = createPageMetadata({
+  title: 'Writing',
+  description: WRITING_DESCRIPTION,
+  path: '/writing/',
+});
 
 export const metadata: Metadata = {
-  ...createPageMetadata({
-    title: 'Writing',
-    description: WRITING_DESCRIPTION,
-    path: '/writing/',
-  }),
+  ...writingMetadata,
+  // Spread rather than replace: `alternates` also carries the canonical,
+  // which a new object would drop from this page.
   alternates: {
+    ...writingMetadata.alternates,
     types: {
       'application/rss+xml': '/feed.xml',
     },
   },
 };
 
-interface UnifiedItem {
-  title: string;
-  url: string;
-  date: string;
-  description: string;
-  isExternal: boolean;
-}
-
-// Extracted component to reduce duplication
-interface WritingItemProps {
-  item: UnifiedItem;
-  showDate?: boolean;
-}
-
-function WritingItem({ item, showDate = true }: WritingItemProps) {
+/**
+ * One row of the writing register: the same row as /projects and /speaking,
+ * with the date and source in the gutter and the title in the reading face.
+ */
+function WritingItem({ item }: { item: Item }) {
   const content = (
     <>
-      {showDate && item.date && (
-        <time className="writing-date" dateTime={item.date}>
-          {formatDate(item.date)}
-        </time>
-      )}
-      <h2 className="writing-title">{item.title}</h2>
-      <p className="writing-description">{item.description}</p>
-      {item.isExternal && (
-        <span className="writing-external" aria-hidden="true">
-          ↗
-        </span>
-      )}
+      <div className="project-entry-meta">
+        {item.date && (
+          <time className="project-dates" dateTime={item.date}>
+            {formatDate(item.date)}
+          </time>
+        )}
+        {item.isExternal && (
+          <span className="project-entry-role">{item.source}</span>
+        )}
+      </div>
+      <div className="project-entry-body">
+        <h3 className="project-entry-title">
+          {smartQuotes(item.title)}
+          {item.isExternal && (
+            <span className="project-entry-external" aria-hidden="true">
+              ↗
+            </span>
+          )}
+        </h3>
+        <p className="project-entry-desc">{smartQuotes(item.description)}</p>
+        {item.isExternal && (
+          // The arrow is decorative, so the warning has to be spoken.
+          <span className="sr-only"> (opens in a new tab)</span>
+        )}
+      </div>
     </>
   );
 
@@ -68,7 +73,7 @@ function WritingItem({ item, showDate = true }: WritingItemProps) {
         href={item.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="writing-item"
+        className="project-entry"
       >
         {content}
       </a>
@@ -76,85 +81,84 @@ function WritingItem({ item, showDate = true }: WritingItemProps) {
   }
 
   return (
-    <Link href={item.url} className="writing-item">
+    <Link href={item.url} className="project-entry">
       {content}
     </Link>
   );
 }
 
 export default function WritingPage() {
-  // Get internal posts from markdown files
-  const internalPosts = getAllPosts();
-  const internalItems: UnifiedItem[] = internalPosts.map((post) => ({
-    title: post.title,
-    url: `/writing/${post.slug}`,
-    date: post.date,
-    description: post.description,
-    isExternal: false,
-  }));
-
-  // Get external articles from data file
-  const externalItems: UnifiedItem[] = writing.map((item) => ({
-    ...item,
-    isExternal: true,
-  }));
-
-  // Merge and sort all items
-  const allItems = [...internalItems, ...externalItems];
-  const dated = allItems
-    .filter((item) => item.date)
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  const undated = allItems.filter((item) => !item.date);
-
-  // Newest dated entry across internal posts and external articles.
-  const latestPostDate = dated[0]?.date;
+  const allItems = getWritingItems();
+  const latestDatedItem = allItems.find((item) => item.date);
+  const [page, breadcrumb] = sectionPageNodes(
+    collectionPageNode,
+    '/writing/',
+    'Writing',
+    WRITING_DESCRIPTION,
+  );
+  const sections = [
+    {
+      id: 'writing-here',
+      label: 'Essays on this site',
+      short: 'Essays',
+      items: allItems.filter((item) => !item.isExternal),
+    },
+    {
+      id: 'writing-elsewhere',
+      label: 'Selected writing elsewhere',
+      short: 'Elsewhere',
+      items: allItems.filter((item) => item.isExternal && item.date),
+    },
+    {
+      id: 'writing-guides',
+      label: 'Guides',
+      short: 'Guides',
+      items: allItems.filter((item) => item.isExternal && !item.date),
+    },
+  ].filter(({ items }) => items.length > 0);
 
   return (
     <PageWrapper>
       <SchemaGraph
-        nodes={[
-          collectionPageNode({
-            url: WRITING_URL,
-            name: 'Writing',
-            description: WRITING_DESCRIPTION,
-            hasBreadcrumb: true,
-          }),
-          blogNode(latestPostDate),
-          breadcrumbNode(WRITING_URL, [
-            { name: 'Home', url: HOME_URL },
-            { name: 'Writing', url: WRITING_URL },
-          ]),
-        ]}
+        nodes={[page, blogNode(latestDatedItem?.date), breadcrumb]}
       />
       <article className="writing-page">
-        <header className="writing-header">
-          <div className="writing-header-row">
-            <h1 className="page-title">Writing</h1>
-            <a
-              href="/feed.xml"
-              className="writing-rss-link"
-              title="RSS Feed"
-              aria-label="RSS Feed"
-            >
-              RSS
-            </a>
-          </div>
+        <header className="page-header">
+          <h1 className="page-title">Writing</h1>
+          <a
+            href={withBasePath('/feed.xml')}
+            className="button button-secondary button-compact writing-rss-link"
+          >
+            RSS
+          </a>
         </header>
 
-        <div className="writing-list">
-          {dated.map((item) => (
-            <WritingItem key={item.url} item={item} />
-          ))}
+        {/* The guides start a long scroll down on a phone, so each list is
+            one plain link away, with or without scripts. */}
+        {sections.length > 1 ? (
+          <SectionNav
+            label="Writing sections"
+            className="writing-nav"
+            sections={sections.map(({ id, short }) => ({ id, title: short }))}
+          />
+        ) : null}
 
-          {undated.length > 0 && (
-            <>
-              <div className="writing-section-label">Guides</div>
-              {undated.map((item) => (
-                <WritingItem key={item.url} item={item} showDate={false} />
+        {sections.map(({ id, label, items }) => (
+          <section className="projects-group" aria-labelledby={id} key={id}>
+            <div className="section-header">
+              <h2 id={id} className="section-heading">
+                {label}
+              </h2>
+            </div>
+            <ol className="projects-register">
+              {items.map((item) => (
+                <li key={item.url}>
+                  <WritingItem item={item} />
+                </li>
               ))}
-            </>
-          )}
-        </div>
+            </ol>
+          </section>
+        ))}
       </article>
     </PageWrapper>
   );

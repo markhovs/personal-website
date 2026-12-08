@@ -1,159 +1,151 @@
 /* ========================================
    HEADER LAYOUT
-   Fixed navigation with glassmorphism
+   Fixed navigation and mobile menu
    ======================================== */
 
-/* Header - fixed navigation with glassmorphism */
+/* Skip link — offscreen until focused, then pinned over the header. */
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: calc(var(--z-header) + 1);
+  padding: 0.75rem 1.25rem;
+  background: var(--color-accent-fill);
+  color: var(--color-on-accent);
+  font-family: var(--font-display);
+  font-size: var(--text-ui);
+  font-weight: var(--font-weight-medium);
+  border-radius: var(--radius-sm);
+  transform: translateY(-200%);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: var(--rule-strong) solid var(--color-focus-ring-fill);
+  outline-offset: 2px;
+}
+
+/* The main region takes focus programmatically via the skip link; it should
+   not draw a ring for that. */
+.page-main:focus,
+.not-found-page:focus {
+  outline: none;
+}
+
+/* An opaque paper header with a structural hairline. The colour is the page's
+   own, which `theme-color` also gives the browser chrome above it. */
 .site-header {
+  container: site-header / inline-size;
   align-items: center;
-  background-color: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border-bottom: solid 1px var(--color-border);
+  background-color: var(--color-bg-alt);
+  border-bottom: var(--rule) solid var(--color-border);
   display: flex;
   height: var(--header-height);
   justify-content: space-between;
   left: 0;
-  line-height: var(--header-height);
-  padding: 0 1.5rem;
+  line-height: 1;
+  padding: 0 max(2rem, calc((100% - var(--measure-page)) / 2 + 2rem));
   position: fixed;
   top: 0;
   width: 100%;
   z-index: var(--z-header);
   transition: background-color var(--duration-fast) var(--ease-out);
-  box-sizing: border-box;
-}
-
-@media (max-width: 736px) {
-  .site-header {
-    height: var(--header-height-mobile);
-    line-height: var(--header-height-mobile);
-    padding: 0 1rem;
-  }
-}
-
-/* Wrapper - minimal padding, body handles header offset */
-.site-wrapper {
-  display: block;
-  margin: 0 auto;
-  max-width: 100%;
-  opacity: 1;
-  padding: 0;
-  transition: opacity var(--duration-menu) ease;
-  width: 100%;
-}
-
-/* Main content */
-.site-main {
-  flex-grow: 1;
-  width: 100%;
-}
-
-/* ========================================
-   SLIDE MENU (native implementation)
-   ======================================== */
-
-/* Slide menu overlay */
-.slide-menu-overlay {
-  background: var(--color-overlay-darker);
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
-  position: fixed;
-  transition: opacity var(--duration-normal) var(--ease-menu);
-  z-index: var(--z-overlay);
-}
-
-.slide-menu-overlay--open {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* Slide menu panel */
-.slide-menu {
-  -webkit-overflow-scrolling: touch;
-  background-color: var(--color-bg);
-  bottom: 0;
-  font-size: 1.15em;
-  max-width: 80vw;
-  overflow-y: auto;
-  padding: 2.5em 1.5em 0;
-  position: fixed;
-  top: 0;
-  transition: transform var(--duration-normal) var(--ease-menu);
-  width: 300px;
-  z-index: var(--z-menu);
-}
-
-.slide-menu--right {
-  right: 0;
-  transform: translateX(100%);
-}
-
-.slide-menu--left {
-  left: 0;
-  transform: translateX(-100%);
-}
-
-.slide-menu--open {
-  transform: translateX(0);
-}
-
-.slide-menu ul {
-  color: var(--color-fg-bold);
-  font-family: var(--font-heading);
-  margin-top: 0;
-  padding: 0.8em;
-}
-
-/* Hamburger container */
-.hamburger-container {
-  display: none;
 }
 
 @media (max-width: 735px) {
-  .hamburger-container {
-    display: block;
+  .site-header {
+    line-height: var(--header-height);
+    padding: 0 1.5rem;
   }
 }
 
-/* Hamburger nav structure */
-.hamburger-container .main {
-  height: 100%;
-}
+/* ========================================
+   SLIDE MENU
+   ======================================== */
 
-.hamburger-container .main ul {
-  height: 100%;
-  list-style: none;
+/* A native modal dialog. The UA's centred, bordered, padded box is reset to a
+   full-height panel against the right edge, and the sheet fills it, so a
+   click on the dialog itself is a click on its backdrop. */
+.slide-menu {
+  inset: 0 0 0 auto;
+  width: 300px;
+  max-width: 82vw;
+  /* The UA sizes a dialog to its content; the panel runs the full height. */
+  height: auto;
+  max-height: none;
   margin: 0;
   padding: 0;
+  border: 0;
+  border-left: var(--rule) solid var(--color-fg-bold);
+  background-color: var(--color-bg-alt);
+  color: inherit;
+  overflow-y: auto;
+  /* Scrolling stops at the menu's edges instead of moving the page, and the
+     backdrop below does the same. Safari does not yet honour this on a box
+     that cannot scroll, so there the page behind the backdrop still can; a
+     `position: fixed` body lock would jump the scroll position instead. */
+  overscroll-behavior: contain;
+  transform: translateX(100%);
+  /* `display` and `overlay` keep the dialog in the top layer until it has
+     slid out. Browsers without `overlay` close it at once. */
+  transition:
+    transform var(--duration-normal) var(--ease-menu),
+    display var(--duration-normal) allow-discrete,
+    overlay var(--duration-normal) allow-discrete;
 }
 
-.hamburger-container .main ul li {
-  display: block;
-  height: 100%;
+.slide-menu[open] {
+  transform: translateX(0);
 }
 
-.hamburger-container .main ul li.menu {
-  display: flex;
-  align-items: center;
+.slide-menu::backdrop {
+  background: var(--color-overlay-darker);
+  opacity: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition:
+    opacity var(--duration-normal) var(--ease-menu),
+    display var(--duration-normal) allow-discrete,
+    overlay var(--duration-normal) allow-discrete;
 }
 
-/* Hamburger button */
+.slide-menu[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .slide-menu[open] {
+    transform: translateX(100%);
+  }
+
+  .slide-menu[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.slide-menu-sheet {
+  min-height: 100%;
+  padding: 1.5rem 1.5rem 0;
+}
+
+/* Half a step between the theme toggle and the menu button. */
+.hamburger-container {
+  padding-left: 0.5em;
+}
+
+/* Hamburger button: an explicit 44x44 target, because its wrappers take
+   their height from it rather than from the header. */
 .hamburger-button {
   align-items: center;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
   cursor: pointer;
   display: flex;
-  height: 100%;
+  min-width: 44px;
+  min-height: 44px;
   justify-content: center;
-  padding: 0 2em 0 1em;
 }
 
 .hamburger-button:hover {
-  box-shadow: none;
   opacity: 0.5;
 }
 
@@ -176,7 +168,11 @@
   height: 2px;
   left: 0;
   position: absolute;
-  transition: all var(--duration-normal) var(--ease-menu);
+  transition:
+    top var(--duration-normal) var(--ease-menu),
+    bottom var(--duration-normal) var(--ease-menu),
+    opacity var(--duration-normal) var(--ease-menu),
+    transform var(--duration-normal) var(--ease-menu);
   width: 100%;
 }
 
@@ -209,62 +205,92 @@
   transform: translateY(50%) rotate(-45deg);
 }
 
-/* Navigation list inside slide menu - modern styling */
+.slide-menu-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 -0.75rem 0.5rem auto;
+  border-radius: var(--radius-sm);
+  color: var(--color-fg-light);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.slide-menu-close:hover {
+  color: var(--color-fg-bold);
+}
+
+.slide-menu-close:focus-visible {
+  outline-offset: 2px;
+}
+
+/* Mobile navigation shares the desktop type and hairline structure. */
 .hamburger-ul {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
   list-style: none;
-  padding: 1rem 0;
+  margin: 0;
+  padding: 0;
 }
 
 .hamburger-ul li {
-  display: block;
+  border-bottom: var(--rule) solid var(--color-border);
+}
+
+.hamburger-ul li:first-child {
+  border-top: var(--rule) solid var(--color-border);
 }
 
 .hamburger-ul li a {
   display: block;
-  outline: none;
-  text-decoration: none;
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-sm);
-  transition: background-color var(--duration-fast) var(--ease-out);
+  padding: 0.9rem 0;
+  border-radius: 0;
 }
 
-.hamburger-ul li a:hover {
-  background-color: var(--color-border-bg);
+/* The global :focus-visible ring, drawn inside the row. In a focus-trapped
+   dialog it is the only sign of the keyboard's place. */
+.hamburger-ul li a:focus-visible {
+  outline-offset: -2px;
 }
 
-.hamburger-ul li a:focus-visible h3 {
+/* Where you are, in the mobile menu: an underline as well as the accent,
+   since the two inks sit too close in value to tell apart by colour alone. */
+.hamburger-ul li a.active span {
   color: var(--color-accent);
+  text-decoration-line: underline;
+  text-decoration-thickness: var(--rule-strong);
+  text-decoration-color: currentcolor;
+  text-underline-offset: 0.35em;
 }
 
-.hamburger-ul li a h3 {
-  margin: 0;
-  padding: 0;
-  border: none;
-  font-size: 1rem;
+.hamburger-ul li a span {
+  font-family: var(--font-display);
+  font-size: var(--text-ui);
   font-weight: var(--font-weight-medium);
-  color: var(--color-fg);
-  text-transform: none;
-  letter-spacing: normal;
+  color: var(--color-fg-light);
+  letter-spacing: var(--tracking-normal);
   transition: color var(--duration-fast) var(--ease-out);
 }
 
-.hamburger-ul li a:hover h3 {
+.hamburger-ul li a:hover span,
+.hamburger-ul li a:focus-visible span {
   color: var(--color-fg-bold);
 }
 
-.hamburger-ul .index-li {
-  font-weight: var(--font-weight-bold);
-  color: var(--color-fg-bold);
+/* The index entry is the person's name, not a section label, so it is set
+   like the header's wordmark and sits above the rule. */
+.hamburger-ul li:has(.index-li) {
+  border-bottom-color: var(--color-fg-bold);
 }
 
-/* Reduced motion support */
-@media (prefers-reduced-motion: reduce) {
-  .slide-menu-overlay,
-  .slide-menu,
-  .hamburger-icon span {
-    transition: none;
-  }
+.hamburger-ul li a .index-li {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-fg-bold);
 }

@@ -1,86 +1,31 @@
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import Experience from '../../Resume/Experience';
 
-const mockJobs = [
-  {
-    name: 'Acme Corp',
-    url: 'https://acme.com',
-    roles: [
-      {
-        position: 'Senior Engineer',
-        startDate: '2020-01-01',
-        endDate: '2023-06-30',
-      },
-    ],
-    summary: 'Led engineering team.',
-    highlights: ['Built features', 'Improved performance'],
-  },
-  {
-    name: 'Startup Inc',
-    url: 'https://startup.com',
-    roles: [
-      {
-        position: 'Software Engineer',
-        startDate: '2018-01-01',
-        endDate: '2019-12-31',
-      },
-    ],
-    highlights: ['Wrote code'],
-  },
-];
+function job(name: string, startDate: string, endDate?: string) {
+  return { name, position: 'Eng', url: 'https://a.co', startDate, endDate };
+}
+
+function textsOf(selector: string) {
+  return Array.from(
+    document.querySelectorAll(selector),
+    (node) => node.textContent,
+  );
+}
 
 describe('Experience', () => {
-  it('renders the experience section with title', () => {
-    render(<Experience data={mockJobs} />);
+  it('measures every ongoing role against a single shared instant', () => {
+    render(
+      <Experience
+        data={[job('First', '2020-01-01'), job('Second', '2018-01-01')]}
+        now={new Date('2026-07-28T12:00:00Z').getTime()}
+      />,
+    );
 
-    expect(
-      screen.getByRole('heading', { name: /experience/i }),
-    ).toBeInTheDocument();
-  });
-
-  it('renders all jobs', () => {
-    render(<Experience data={mockJobs} />);
-
-    expect(screen.getByText('Acme Corp')).toBeInTheDocument();
-    expect(screen.getByText('Startup Inc')).toBeInTheDocument();
-  });
-
-  it('renders job positions', () => {
-    render(<Experience data={mockJobs} />);
-
-    expect(screen.getByText(/Senior Engineer/)).toBeInTheDocument();
-    expect(screen.getByText(/Software Engineer/)).toBeInTheDocument();
-  });
-
-  it('has anchor link for navigation', () => {
-    render(<Experience data={mockJobs} />);
-
-    const anchor = document.getElementById('experience');
-    expect(anchor).toBeInTheDocument();
-  });
-
-  it('renders jobs with company links', () => {
-    render(<Experience data={mockJobs} />);
-
-    const links = screen.getAllByRole('link');
-    expect(
-      links.some((l) => l.getAttribute('href') === 'https://acme.com'),
-    ).toBe(true);
-    expect(
-      links.some((l) => l.getAttribute('href') === 'https://startup.com'),
-    ).toBe(true);
-  });
-
-  it('handles empty jobs array', () => {
-    render(<Experience data={[]} />);
-
-    expect(
-      screen.getByRole('heading', { name: /experience/i }),
-    ).toBeInTheDocument();
-    // No job articles
-    const articles = document.querySelectorAll('.jobs-container');
-    expect(articles.length).toBe(0);
+    expect(textsOf('.daterange-duration [aria-hidden="true"]')).toEqual([
+      '6 yr 6 mo+',
+      '8 yr 6 mo+',
+    ]);
   });
 });

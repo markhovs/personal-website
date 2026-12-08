@@ -1,17 +1,24 @@
 /**
- * Resume experience. A company groups one or more roles (a promotion timeline)
- * with a single shared summary and set of highlights.
+ * Based on the JSON Resume work item, with a local `commitment` extension.
+ *
+ * One entry per role, as JSON Resume models it. Consecutive roles at the same
+ * employer render as one promotion timeline (see `groupByEmployer` in
+ * `src/components/Resume/Experience.tsx`); the employer's shared summary and
+ * highlights live on its newest role.
  */
-export interface Role {
-  position: string;
-  startDate: string;
-  endDate?: string;
-}
-
 export interface Position {
   name: string;
+  position: string;
+  /** Employer site. Omitted for ventures that no longer have one. */
   url?: string;
-  roles: Role[];
+  startDate: string;
+  endDate?: string;
+  /**
+   * Marks an open-ended role that ran alongside the primary career. Omitted
+   * means full-time; `sortPositions` uses this to keep an enduring side role
+   * from outranking every later full-time position.
+   */
+  commitment?: 'part-time';
   summary?: string;
   highlights?: string[];
 }
@@ -19,23 +26,9 @@ export interface Position {
 const work: Position[] = [
   {
     name: 'SAP Fioneer',
+    position: 'Senior Business Solution Consultant',
     url: 'https://www.sapfioneer.com',
-    roles: [
-      {
-        position: 'Senior Business Solution Consultant',
-        startDate: '2026-05-01',
-      },
-      {
-        position: 'Business Solution Consultant',
-        startDate: '2025-05-01',
-        endDate: '2026-04-01',
-      },
-      {
-        position: 'Business Analyst (Working Student)',
-        startDate: '2024-11-01',
-        endDate: '2025-04-01',
-      },
-    ],
+    startDate: '2026-05-01',
     summary: `Fast-tracked from Business Analyst working-student through the LIFT Graduate Program to Senior Business Solution Consultant in ~18 months, with responsibilities
     compounding from business analysis into solution architecture, product ownership, and
     release management.`,
@@ -47,22 +40,34 @@ const work: Position[] = [
     ],
   },
   {
+    name: 'SAP Fioneer',
+    position: 'Business Solution Consultant',
+    url: 'https://www.sapfioneer.com',
+    startDate: '2025-05-01',
+    endDate: '2026-04-01',
+  },
+  {
+    name: 'SAP Fioneer',
+    position: 'Business Analyst (Working Student)',
+    url: 'https://www.sapfioneer.com',
+    startDate: '2024-11-01',
+    endDate: '2025-04-01',
+  },
+  {
     name: 'EPIC – Entrepreneurship & Product Innovation Center',
+    position: 'Startup Mentor & Advisor',
     url: 'https://epic.aua.am/',
-    roles: [{ position: 'Startup Mentor & Advisor', startDate: '2024-05-01' }],
+    startDate: '2024-05-01',
+    commitment: 'part-time',
     summary: `Mentor early-stage startups through incubation, covering strategy, idea
     validation, customer discovery, and growth.`,
   },
   {
     name: 'Dabble Lab',
+    position: 'Software Engineer → Project Lead',
     url: 'http://dabblelab.com',
-    roles: [
-      {
-        position: 'Software Engineer → Project Lead',
-        startDate: '2019-12-01',
-        endDate: '2023-05-01',
-      },
-    ],
+    startDate: '2019-12-01',
+    endDate: '2023-05-01',
     highlights: [
       'Built scalable backend systems and APIs for clients across industries (e.g. EPCOR Utilities).',
       'Developed NLP-powered intelligent assistants with Amazon Alexa and Twilio.',
@@ -73,13 +78,9 @@ const work: Position[] = [
   },
   {
     name: 'TutWiser',
-    roles: [
-      {
-        position: 'Co-Founder',
-        startDate: '2019-09-01',
-        endDate: '2020-06-01',
-      },
-    ],
+    position: 'Co-Founder',
+    startDate: '2019-09-01',
+    endDate: '2020-06-01',
     summary: `Co-founded a private tutoring platform for exam and certification prep;
     completed the EPIC incubation program and won startup competitions.`,
   },

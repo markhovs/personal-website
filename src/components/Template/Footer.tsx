@@ -2,59 +2,73 @@ import Link from 'next/link';
 
 import ContactIcons from '@/components/Contact/ContactIcons';
 import work from '@/data/resume/work';
+import routes from '@/data/routes';
+import { currentPosition } from '@/lib/career';
+import { SOURCE_REPOSITORY } from '@/lib/source-repository';
+import { smartQuotes } from '@/lib/typography';
+import { AUTHOR_NAME } from '@/lib/utils';
 
-import ThemePortrait from './ThemePortrait';
+import Portrait from './Portrait';
 
-export default function Footer() {
-  const current =
-    work[0].roles.find((role) => !role.endDate) ?? work[0].roles[0];
-  const currentRole = `${current.position} at ${work[0].name}`;
+interface FooterProps {
+  /** Only the site's routes: for a page that already shows the rest. */
+  linksOnly?: boolean;
+}
+
+export default function Footer({ linksOnly = false }: FooterProps) {
+  const current = currentPosition(work);
+
+  // Every route, including the ones the header leaves out. Without scripts it
+  // is the only way around the site on a phone, whose menu needs them.
+  const siteLinks = (
+    <nav className="footer-links" aria-label="Site">
+      {routes
+        .filter((route) => !route.index)
+        .map((route) => (
+          <Link key={route.path} href={route.path}>
+            {route.label}
+          </Link>
+        ))}
+    </nav>
+  );
+
+  if (linksOnly) {
+    return (
+      <footer className="site-footer-new">
+        <div className="footer-content">{siteLinks}</div>
+      </footer>
+    );
+  }
 
   return (
     <footer className="site-footer-new">
       <div className="footer-content">
         <div className="footer-identity">
           <Link href="/" className="footer-avatar">
-            <ThemePortrait width={80} height={80} />
+            <Portrait width={80} height={80} />
           </Link>
           <div className="footer-info">
-            <h3>Mark Hovsepyan</h3>
-            <p className="footer-role">{currentRole}</p>
+            <span className="footer-name">{smartQuotes(AUTHOR_NAME)}</span>
+            {current ? (
+              <p className="footer-role">{`${current.position} at ${current.name}`}</p>
+            ) : null}
             <p className="footer-copyright">
               &copy; {new Date().getFullYear()} ·{' '}
               <a
-                href="https://github.com/markhovs/personal-website"
+                href={`https://github.com/${SOURCE_REPOSITORY}`}
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 Source
+                <span className="sr-only"> (opens in new tab)</span>
               </a>
             </p>
           </div>
         </div>
 
         <div className="footer-right">
-          <nav className="footer-links" aria-labelledby="footer-links-heading">
-            <h4 id="footer-links-heading" className="footer-links-label">
-              Explore
-            </h4>
-            <div className="footer-links-grid">
-              <Link href="/about">About</Link>
-              <Link href="/resume">Resume</Link>
-              <Link href="/projects">Projects</Link>
-              <Link href="/contact">Contact</Link>
-            </div>
-          </nav>
-
-          <div
-            className="footer-social"
-            aria-labelledby="footer-social-heading"
-          >
-            <h4 id="footer-social-heading" className="footer-social-label">
-              Connect
-            </h4>
-            <ContactIcons />
-          </div>
+          {siteLinks}
+          <ContactIcons />
         </div>
       </div>
     </footer>

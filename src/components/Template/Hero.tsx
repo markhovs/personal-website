@@ -1,48 +1,47 @@
 import Link from 'next/link';
 
-import ThemePortrait from './ThemePortrait';
+import profile from '@/data/profile.json';
+import { smartQuotes } from '@/lib/typography';
+
+import Portrait from './Portrait';
 
 export default function Hero() {
   return (
     <section className="hero">
-      <div className="hero-content">
-        <div className="hero-avatar">
-          <ThemePortrait width={160} height={160} priority />
+      <div className="hero-grid">
+        <div className="hero-primary">
+          <p className="hero-kicker">Engineering &amp; business</p>
+          <h1 className="hero-title">
+            <span className="hero-name">{smartQuotes(profile.name)}</span>
+          </h1>
+          <p className="hero-tagline">
+            I’m a {profile.role} at{' '}
+            <a href="https://www.sapfioneer.com" className="hero-highlight">
+              {profile.employer}
+            </a>
+            , turning complex commercial-lending requirements into real fintech
+            products.
+          </p>
+
+          <p className="hero-summary">
+            Builder and technology geek bridging engineering and business.
+            Entrepreneur at heart, and a relentless lifelong learner.
+          </p>
+
+          <div className="hero-cta">
+            <Link href="/about" className="button">
+              About me
+            </Link>
+            <Link href="/resume" className="hero-resume-link">
+              View resume
+            </Link>
+          </div>
         </div>
 
-        <h1 className="hero-title">
-          <span className="hero-name">Mark Hovsepyan</span>
-        </h1>
-
-        <p className="hero-tagline">
-          Builder and technology geek bridging engineering and business. Senior
-          Business Solution Consultant at{' '}
-          <a href="https://www.sapfioneer.com" className="hero-highlight">
-            SAP Fioneer
-          </a>{' '}
-          in Munich.
-          <br />
-          Entrepreneur at heart, and a relentless lifelong learner.
-        </p>
-
-        <div className="hero-chips">
-          <span className="hero-chip">SAP Fioneer</span>
-          <span className="hero-chip">TUM Management</span>
-          <span className="hero-chip">AUA Computer Science</span>
-        </div>
-
-        <div className="hero-cta">
-          <Link href="/about" className="button">
-            About Me
-          </Link>
-          <Link href="/resume" className="button button-secondary">
-            View Resume
-          </Link>
-        </div>
-      </div>
-
-      <div className="hero-bg" aria-hidden="true">
-        <div className="hero-gradient" />
+        <figure className="hero-portrait">
+          <Portrait width={320} height={320} priority />
+          <figcaption>{profile.currentCity}</figcaption>
+        </figure>
       </div>
     </section>
   );

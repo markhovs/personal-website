@@ -1,115 +1,99 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Mock the fetch function
 const mockGitHubData = {
-  stargazers_count: 150,
+  stargazers_count: 1663,
   subscribers_count: 15,
   forks: 75,
-  open_issues_count: 3,
-  pushed_at: '2024-06-01T00:00:00Z',
 };
+const fetchMock = vi.fn();
 
-// Must mock before importing the component
-vi.stubGlobal(
-  'fetch',
-  vi.fn(() =>
-    Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve(mockGitHubData),
-    }),
-  ),
-);
+vi.stubGlobal('fetch', fetchMock);
 
-// Import after mocking
 import Site from '../../Stats/Site';
+
+/** The value as a sighted reader sees it, without a link's hidden name. */
+function valueFor(label: string) {
+  const cell = screen
+    .getByText(label)
+    .closest('tr')
+    ?.querySelector('td')
+    ?.cloneNode(true) as HTMLElement | undefined;
+  for (const hidden of cell?.querySelectorAll('.sr-only') ?? []) {
+    hidden.remove();
+  }
+  return cell?.textContent;
+}
+
+function counts() {
+  return ['GitHub stars', 'Watchers', 'Forks'].map(valueFor);
+}
+
+function respondWith(payload: unknown) {
+  return () =>
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => payload });
+}
 
 describe('Site', () => {
   beforeEach(() => {
-    vi.mocked(global.fetch).mockClear();
+    vi.stubEnv('GITHUB_TOKEN', undefined);
+    fetchMock.mockReset();
+    respondWith(mockGitHubData)();
   });
 
   afterEach(() => {
-    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
-  it('renders the site stats table', async () => {
-    const Component = await Site();
-    render(Component);
+  it('shows fetched counts, asking anonymously by default', async () => {
+    render(await Site());
 
-    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(counts()).toEqual(['1,663', '15', '75']);
+    expect(fetchMock.mock.lastCall?.[1].headers).not.toHaveProperty(
+      'Authorization',
+    );
   });
 
-  it('displays static labels', async () => {
-    const Component = await Site();
-    render(Component);
-
-    expect(screen.getByText('Number of linter warnings')).toBeInTheDocument();
-    expect(
-      screen.getByText('Future passions queued on my Notion list'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Lines of TypeScript powering this website'),
-    ).toBeInTheDocument();
-  });
-
-  it('displays static values for non-GitHub stats', async () => {
-    const Component = await Site();
-    render(Component);
-
-    expect(
-      screen.getByText('Future passions queued on my Notion list'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Number of linter warnings')).toBeInTheDocument();
-    expect(
-      screen.getByText('Lines of TypeScript powering this website'),
-    ).toBeInTheDocument();
-  });
-
-  it('fetches GitHub data at build time', async () => {
+  it('sends a token when one is supplied', async () => {
+    vi.stubEnv('GITHUB_TOKEN', 'test-read-only-token');
     await Site();
-
-    expect(global.fetch).toHaveBeenCalledWith(
-      'https://api.github.com/repos/markhovs/personal-website',
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          Accept: 'application/vnd.github.v3+json',
-        }),
-      }),
-    );
+    expect(fetchMock.mock.lastCall?.[1].headers).toMatchObject({
+      Authorization: 'Bearer test-read-only-token',
+    });
   });
 
-  it('has links for GitHub-sourced stats', async () => {
-    const Component = await Site();
-    render(Component);
+  // Anonymous requests from CI are rate limited. Last-known counts are shown as
+  // floors rather than as fetched numbers, so the page stays true.
+  it.each<[string, () => void]>([
+    [
+      'the API refuses',
+      () =>
+        fetchMock.mockResolvedValueOnce(new Response(null, { status: 403 })),
+    ],
+    [
+      'the request fails outright',
+      () => fetchMock.mockRejectedValueOnce(new Error('Network error')),
+    ],
+    ['the payload is an empty object', respondWith({})],
+    // Every count shares one check, so the last key stands in for all three.
+    [
+      'a count is not a number',
+      respondWith({ ...mockGitHubData, forks: '12' }),
+    ],
+  ])('shows floors when %s', async (_, arrange) => {
+    fetchMock.mockReset();
+    arrange();
+    render(await Site());
 
-    const links = document.querySelectorAll(
-      'a[href="https://github.com/markhovs/personal-website/commits"]',
-    );
-    expect(links.length).toBeGreaterThan(0);
+    // The recorded counts in Site.tsx, floored to two significant figures.
+    expect(counts()).toEqual(['0+', '0+', '0+']);
   });
 
-  it('displays all expected stat categories', async () => {
-    const Component = await Site();
-    render(Component);
+  it('keeps zero counts as fetched data, not as a failure', async () => {
+    fetchMock.mockReset();
+    respondWith({ stargazers_count: 0, subscribers_count: 0, forks: 0 })();
+    render(await Site());
 
-    expect(screen.getByText('Last updated at')).toBeInTheDocument();
-    expect(
-      screen.getByText('Lines of TypeScript powering this website'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Number of linter warnings')).toBeInTheDocument();
-    expect(
-      screen.getByText('Future passions queued on my Notion list'),
-    ).toBeInTheDocument();
-  });
-
-  it('uses fallback data when fetch fails', async () => {
-    vi.mocked(global.fetch).mockRejectedValueOnce(new Error('Network error'));
-
-    const Component = await Site();
-    render(Component);
-
-    // Should still render with fallback data
-    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(counts()).toEqual(['0', '0', '0']);
   });
 });

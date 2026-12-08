@@ -1,16 +1,18 @@
-import contact from '@/data/contact';
+import { profiles } from '@/data/contact';
+import profile from '@/data/profile.json';
 import degrees from '@/data/resume/degrees';
 import work from '@/data/resume/work';
+import { currentPosition } from '@/lib/career';
 import type { Post } from '@/lib/posts';
+import { CARD_SIZE, HOME_CARD_PATH } from '@/lib/share-cards.mjs';
 import {
   AUTHOR_NAME,
+  canonicalPostUrl,
   SITE_DESCRIPTION,
   SITE_IMAGE_DIMENSIONS,
   SITE_IMAGE_PATH,
   SITE_URL,
 } from '@/lib/utils';
-
-export { SITE_URL } from '@/lib/utils';
 
 /**
  * Centralised JSON-LD (schema.org) graph builders.
@@ -18,7 +20,7 @@ export { SITE_URL } from '@/lib/utils';
  * Every node carries a stable `@id` so crawlers can merge the same entity
  * across pages (e.g. the homepage Person and a blog post's author resolve to
  * one knowledge-graph node). Pages compose these builders into a single
- * `@graph` document via {@link buildGraph}.
+ * `@graph` document through `SchemaGraph`.
  */
 
 // Stable node identifiers, referenced across pages.
@@ -26,8 +28,8 @@ export const PERSON_ID = `${SITE_URL}/#person`;
 export const WEBSITE_ID = `${SITE_URL}/#website`;
 export const BLOG_ID = `${SITE_URL}/writing/#blog`;
 
-export const SITE_LANGUAGE = 'en-US';
-export const SITE_IMAGE = `${SITE_URL}${SITE_IMAGE_PATH}`;
+const SITE_LANGUAGE = 'en-US';
+const SITE_IMAGE = `${SITE_URL}${SITE_IMAGE_PATH}`;
 export const HOME_URL = `${SITE_URL}/`;
 
 // Shared so the /writing metadata and the Blog node stay in sync.
@@ -42,30 +44,34 @@ interface Crumb {
 }
 
 /** Reference to the canonical Person node. */
-export const personRef = () => ({ '@id': PERSON_ID });
+const PERSON_REF = { '@id': PERSON_ID };
 
 /** Reference to the canonical WebSite node. */
-export const websiteRef = () => ({ '@id': WEBSITE_ID });
+const WEBSITE_REF = { '@id': WEBSITE_ID };
 
 /** Reference to the canonical Blog node. */
-export const blogRef = () => ({ '@id': BLOG_ID });
+const BLOG_REF = { '@id': BLOG_ID };
+
+/** The portrait, under an `@id` of its own for each node that shows it. */
+function portraitImage(id: string): SchemaNode {
+  return {
+    '@type': 'ImageObject',
+    '@id': `${SITE_URL}/#${id}`,
+    url: SITE_IMAGE,
+    width: SITE_IMAGE_DIMENSIONS.width,
+    height: SITE_IMAGE_DIMENSIONS.height,
+    caption: AUTHOR_NAME,
+  };
+}
 
 /**
  * The canonical Person entity. Emitted site-wide so every page anchors to the
- * same node; other nodes reference it via {@link personRef} instead of
+ * same node; other nodes reference it via {@link PERSON_REF} instead of
  * repeating its properties.
  */
 export function personNode(): SchemaNode {
-  const socialLinks = contact
-    .filter((item) => !item.link.startsWith('mailto:'))
-    .map((item) => item.link);
-
-  const emailItem = contact.find((item) => item.link.startsWith('mailto:'));
-  const email = emailItem?.link.replace('mailto:', '');
-
-  const currentJob = work[0];
-  const currentRole =
-    currentJob.roles.find((role) => !role.endDate) ?? currentJob.roles[0];
+  const socialLinks = profiles.map((item) => item.link);
+  const currentJob = currentPosition(work);
 
   const [givenName, ...familyParts] = AUTHOR_NAME.split(' ');
   const familyName = familyParts.join(' ');
@@ -77,23 +83,18 @@ export function personNode(): SchemaNode {
     givenName,
     familyName,
     url: HOME_URL,
-    image: {
-      '@type': 'ImageObject',
-      '@id': `${SITE_URL}/#person-image`,
-      url: SITE_IMAGE,
-      width: SITE_IMAGE_DIMENSIONS.width,
-      height: SITE_IMAGE_DIMENSIONS.height,
-      caption: AUTHOR_NAME,
-    },
+    image: portraitImage('person-image'),
     description: SITE_DESCRIPTION,
-    jobTitle: currentRole.position,
-    ...(email && { email }),
+    ...(currentJob && { jobTitle: currentJob.position }),
+    email: profile.email,
     sameAs: socialLinks,
-    worksFor: {
-      '@type': 'Organization',
-      name: currentJob.name,
-      url: currentJob.url,
-    },
+    ...(currentJob && {
+      worksFor: {
+        '@type': 'Organization',
+        name: currentJob.name,
+        url: currentJob.url,
+      },
+    }),
     alumniOf: degrees.map((degree) => ({
       '@type': 'CollegeOrUniversity',
       name: degree.school,
@@ -115,15 +116,8 @@ export function websiteNode(): SchemaNode {
     alternateName: ['markhovs.com', 'markhovs'],
     description: SITE_DESCRIPTION,
     inLanguage: SITE_LANGUAGE,
-    publisher: personRef(),
-    image: {
-      '@type': 'ImageObject',
-      '@id': `${SITE_URL}/#website-image`,
-      url: SITE_IMAGE,
-      width: SITE_IMAGE_DIMENSIONS.width,
-      height: SITE_IMAGE_DIMENSIONS.height,
-      caption: AUTHOR_NAME,
-    },
+    publisher: PERSON_REF,
+    image: portraitImage('website-image'),
   };
 }
 
@@ -152,6 +146,13 @@ interface PageNodeOptions {
   hasBreadcrumb?: boolean;
 }
 
+interface ArticleImage {
+  url: string;
+  width: number;
+  height: number;
+  alt?: string;
+}
+
 function baseWebPage(
   type: string,
   { url, name, description, hasBreadcrumb }: PageNodeOptions,
@@ -161,26 +162,44 @@ function baseWebPage(
     '@id': `${url}#webpage`,
     url,
     name,
-    isPartOf: websiteRef(),
+    isPartOf: WEBSITE_REF,
     inLanguage: SITE_LANGUAGE,
     ...(description ? { description } : {}),
     ...(hasBreadcrumb ? { breadcrumb: { '@id': `${url}#breadcrumb` } } : {}),
   };
 }
 
+/** The page node and breadcrumb every top-level section publishes. */
+export function sectionPageNodes(
+  buildPage: (options: PageNodeOptions) => SchemaNode,
+  path: string,
+  name: string,
+  description: string,
+): [SchemaNode, SchemaNode] {
+  const url = `${SITE_URL}${path}`;
+
+  return [
+    buildPage({ url, name, description, hasBreadcrumb: true }),
+    breadcrumbNode(url, [
+      { name: 'Home', url: HOME_URL },
+      { name, url },
+    ]),
+  ];
+}
+
 /** A WebPage subtype describing a page about a person (e.g. home, about). */
 export function profilePageNode(options: PageNodeOptions): SchemaNode {
   return {
     ...baseWebPage('ProfilePage', options),
-    mainEntity: personRef(),
+    mainEntity: PERSON_REF,
   };
 }
 
-/** A WebPage subtype for pages that primarily list things (e.g. writing, archive). */
+/** A WebPage subtype for pages that list things, such as `/writing`. */
 export function collectionPageNode(options: PageNodeOptions): SchemaNode {
   return {
     ...baseWebPage('CollectionPage', options),
-    about: personRef(),
+    about: PERSON_REF,
   };
 }
 
@@ -197,47 +216,48 @@ export function blogNode(dateModified?: string): SchemaNode {
   return {
     '@type': 'Blog',
     '@id': BLOG_ID,
-    isPartOf: websiteRef(),
+    isPartOf: WEBSITE_REF,
     mainEntityOfPage: { '@id': `${SITE_URL}/writing/#webpage` },
     name: `${AUTHOR_NAME}'s Writing`,
     description: WRITING_DESCRIPTION,
     inLanguage: SITE_LANGUAGE,
     ...(dateModified ? { dateModified } : {}),
-    publisher: personRef(),
+    publisher: PERSON_REF,
   };
 }
 
 /** A BlogPosting for an individual post. */
-export function blogPostingNode(post: Post): SchemaNode {
-  const url = `${SITE_URL}/writing/${post.slug}/`;
+export function blogPostingNode(
+  post: Post,
+  articleImage?: ArticleImage,
+): SchemaNode {
+  const url = canonicalPostUrl(post.slug);
+  const image = articleImage ?? {
+    url: `${SITE_URL}${HOME_CARD_PATH}`,
+    width: CARD_SIZE.width,
+    height: CARD_SIZE.height,
+  };
 
   return {
     '@type': 'BlogPosting',
     '@id': `${url}#blogposting`,
     url,
     mainEntityOfPage: { '@id': `${url}#webpage` },
-    isPartOf: blogRef(),
+    isPartOf: BLOG_REF,
     headline: post.title,
     description: post.description,
     inLanguage: SITE_LANGUAGE,
     datePublished: post.date,
-    dateModified: post.date,
-    author: personRef(),
-    publisher: personRef(),
+    dateModified: post.updated ?? post.date,
+    author: PERSON_REF,
+    publisher: PERSON_REF,
     image: {
       '@type': 'ImageObject',
       '@id': `${url}#blogposting-image`,
-      url: SITE_IMAGE,
-      width: SITE_IMAGE_DIMENSIONS.width,
-      height: SITE_IMAGE_DIMENSIONS.height,
+      url: image.url,
+      width: image.width,
+      height: image.height,
+      ...(image.alt ? { caption: image.alt } : {}),
     },
-  };
-}
-
-/** Wraps nodes into a single `@graph` JSON-LD document. */
-export function buildGraph(nodes: SchemaNode[]): Record<string, unknown> {
-  return {
-    '@context': 'https://schema.org',
-    '@graph': nodes,
   };
 }

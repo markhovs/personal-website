@@ -1,24 +1,28 @@
 'use client';
 
-import { useEffect, useReducer, useRef, useState } from 'react';
+import {
+  type ClipboardEvent,
+  Fragment,
+  useEffect,
+  useReducer,
+  useState,
+} from 'react';
+
+import profile from '@/data/profile.json';
+import usePrefersReducedMotion from '@/hooks/usePrefersReducedMotion';
 
 // Animation timing constants
 const ANIMATION_TICK_MS = 50; // Tick length in milliseconds
 const HOLD_TICKS_AFTER_MESSAGE = 50; // Ticks to wait after message completes
 
-// Validates the first half of an email address per RFC 5322
-function validateText(text: string): boolean {
-  const re = /^(([^<>()[\].,;:\s@"]+(\.[^<>()[\].,;:\s@"]+)*)|(".+"))$/;
-  return re.test(text) || text.length === 0;
-}
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined') return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
+/** The address the link always resolves to, whatever the animation shows. */
+const CONTACT_ADDRESS = profile.email;
+const [CONTACT_LOCAL_PART, CONTACT_DOMAIN] = CONTACT_ADDRESS.split('@');
+/** A `#`, `?`, or `%` in the local part would otherwise end the address. */
+const MAILTO = `mailto:${encodeURIComponent(CONTACT_LOCAL_PART)}@${CONTACT_DOMAIN}`;
 
 const messages = [
-  'hi',
+  CONTACT_LOCAL_PART,
   'hello',
   'servus',
   'you-can-email-me-at-literally-anything! Really',
@@ -35,171 +39,135 @@ const messages = [
   'thanks',
 ];
 
-function useInterval(callback: () => void, delay: number | null) {
-  const savedCallback = useRef<() => void>(callback);
-
-  useEffect(() => {
-    savedCallback.current = callback;
-  }, [callback]);
-
-  useEffect(() => {
-    if (!delay) return;
-
-    const id = setInterval(() => savedCallback.current?.(), delay);
-    return () => clearInterval(id);
-  }, [delay]);
-}
-
 interface AnimationState {
+  /** The message on screen; once past the last one, the cycle has ended. */
   idx: number;
   message: string;
   char: number;
-  isActive: boolean;
 }
 
-type AnimationAction =
-  | { type: 'TICK'; loopMessage: boolean; hold: number }
-  | { type: 'PAUSE' }
-  | { type: 'RESUME'; maxIdx: number };
+/**
+ * The opening frame of a message. It already shows the first character, so the
+ * prefix is never empty mid-animation.
+ */
+function startOf(idx: number): AnimationState {
+  return {
+    idx,
+    message: messages[idx].slice(0, 1),
+    char: 2,
+  };
+}
 
-function animationReducer(
-  state: AnimationState,
-  action: AnimationAction,
-): AnimationState {
-  switch (action.type) {
-    case 'TICK': {
-      let newIdx = state.idx;
-      let newChar = state.char;
-
-      if (state.char - action.hold >= messages[state.idx].length) {
-        newIdx += 1;
-        newChar = 0;
-      }
-
-      if (newIdx === messages.length) {
-        if (action.loopMessage) {
-          return {
-            idx: 0,
-            message: '',
-            char: 0,
-            isActive: true,
-          };
-        }
-        return {
-          ...state,
-          isActive: false,
-        };
-      }
-
-      return {
-        idx: newIdx,
-        message: messages[newIdx].slice(0, newChar),
-        char: newChar + 1,
-        isActive: true,
-      };
-    }
-    case 'PAUSE':
-      return { ...state, isActive: false };
-    case 'RESUME':
-      return {
-        ...state,
-        isActive: state.idx < action.maxIdx,
-      };
-    default:
-      return state;
+/** One tick of the cycle: the next character, or the next message. */
+function tick(state: AnimationState): AnimationState {
+  if (state.idx >= messages.length) {
+    return state;
   }
+
+  const finished =
+    state.char - HOLD_TICKS_AFTER_MESSAGE >= messages[state.idx].length;
+
+  if (!finished) {
+    return {
+      ...state,
+      message: messages[state.idx].slice(0, state.char),
+      char: state.char + 1,
+    };
+  }
+
+  const nextIdx = state.idx + 1;
+
+  return nextIdx === messages.length
+    ? { ...state, idx: nextIdx }
+    : startOf(nextIdx);
 }
 
-interface EmailLinkProps {
-  loopMessage?: boolean;
-}
+export default function EmailLink() {
+  const reducedMotion = usePrefersReducedMotion();
 
-export default function EmailLink({ loopMessage = false }: EmailLinkProps) {
-  // Check for reduced motion preference
-  const [reducedMotion, setReducedMotion] = useState(false);
-
-  useEffect(() => {
-    setReducedMotion(prefersReducedMotion());
-  }, []);
-
-  const [state, dispatch] = useReducer(animationReducer, {
+  // Opens on the real local part, already complete, so the first thing anyone
+  // sees is the actual address — and it holds there before the cycle starts.
+  const [state, dispatch] = useReducer(tick, {
     idx: 0,
-    message: '',
-    char: 0,
-    isActive: true,
+    message: CONTACT_LOCAL_PART,
+    char: messages[0].length,
   });
 
-  // If user prefers reduced motion, show static email immediately
+  // Hover and focus each hold the animation, so leaving with the pointer
+  // never restarts it under a keyboard user's focus.
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const animating =
+    state.idx < messages.length && !reducedMotion && !hovered && !focused;
+
   useEffect(() => {
-    if (reducedMotion) {
-      dispatch({ type: 'PAUSE' });
-    }
-  }, [reducedMotion]);
+    if (!animating) return;
 
-  useInterval(
-    () => {
-      dispatch({ type: 'TICK', loopMessage, hold: HOLD_TICKS_AFTER_MESSAGE });
-    },
-    state.isActive && !reducedMotion ? ANIMATION_TICK_MS : null,
-  );
+    const id = setInterval(dispatch, ANIMATION_TICK_MS);
+    return () => clearInterval(id);
+  }, [animating]);
 
-  // Use 'hi' as default message when reduced motion or paused with empty message
+  // The reducer never yields an empty prefix. The real address stands under
+  // reduced motion, and while the link has focus, so the address a keyboard
+  // user is about to open is the one on screen.
   const displayMessage =
-    reducedMotion || state.message === '' ? 'hi' : state.message;
-  const isValid = validateText(displayMessage);
+    reducedMotion || focused ? CONTACT_LOCAL_PART : state.message;
 
-  const handlePause = () => dispatch({ type: 'PAUSE' });
-  const handleResume = () => {
-    if (!reducedMotion) {
-      dispatch({ type: 'RESUME', maxIdx: messages.length });
+  // Whatever alias is showing, a copy from the address is the address. A
+  // selection that reaches past it copies as the browser would.
+  const copyAddress = (event: ClipboardEvent<HTMLElement>) => {
+    const selection = window.getSelection();
+    const within = (node: Node | null | undefined) =>
+      node != null && event.currentTarget.contains(node);
+    if (!within(selection?.anchorNode) || !within(selection?.focusNode)) {
+      return;
     }
+    event.preventDefault();
+    event.clipboardData.setData('text/plain', CONTACT_ADDRESS);
   };
-
-  const handleClick = (e: React.MouseEvent) => {
-    if (!isValid) {
-      e.preventDefault();
-    }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (!isValid && (e.key === 'Enter' || e.key === ' ')) {
-      e.preventDefault();
-    }
-  };
-
-  const emailContent = (
-    <>
-      <span className="contact-email-prefix">{displayMessage}</span>
-      <span className="contact-email-domain">@markhovs.com</span>
-    </>
-  );
 
   return (
     <div
       className="contact-email-container"
-      onMouseEnter={handlePause}
-      onMouseLeave={handleResume}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onCopy={copyAddress}
     >
-      {isValid ? (
-        <a
-          href={`mailto:${displayMessage}@markhovs.com`}
-          className="contact-email-link"
-          onClick={handleClick}
-          onKeyDown={handleKeyDown}
-          onFocus={handlePause}
-          onBlur={handleResume}
-        >
-          {emailContent}
-        </a>
-      ) : (
-        <span
-          className="contact-email-link contact-email-link--invalid"
-          aria-disabled="true"
-          tabIndex={-1}
-        >
-          {emailContent}
+      {/* Always a real link to a real address. The animation cycles through
+          joke aliases, some of which are not valid local-parts, so the shown
+          alias is decorative and the destination never changes. */}
+      <a
+        href={MAILTO}
+        className="contact-email-link"
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+      >
+        <span className="sr-only">Email {CONTACT_ADDRESS}</span>
+        <span className="contact-email-prefix" aria-hidden="true">
+          <span dir="ltr">{displayMessage}</span>
         </span>
-      )}
+        {/* Paper takes whatever frame is showing, so print has the real
+            local part in the alias's place. */}
+        <span className="contact-email-print" aria-hidden="true">
+          {CONTACT_LOCAL_PART}
+        </span>
+        <span className="contact-email-domain" aria-hidden="true">
+          @
+          {/* Where the address has to stack, its domain breaks only before a
+              dot. <wbr> adds nothing to text copied from the page. */}
+          {CONTACT_DOMAIN.split('.').map((part, index) => (
+            // A domain's labels can repeat but never reorder.
+            <Fragment key={index}>
+              {index > 0 && (
+                <>
+                  <wbr />.
+                </>
+              )}
+              {part}
+            </Fragment>
+          ))}
+        </span>
+      </a>
     </div>
   );
 }

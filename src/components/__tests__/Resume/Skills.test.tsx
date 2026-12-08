@@ -1,121 +1,69 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+
+import { skills } from '@/data/resume/skills';
+import { buildJsonResume } from '@/lib/resumeJson';
 
 import Skills from '../../Resume/Skills';
 
-const mockCategories = [
-  { name: 'Languages', color: '#6968b3' },
-  { name: 'ML Engineering', color: '#37b1f5' },
-  { name: 'Web Development', color: '#40494e' },
+// Out of order, so a list that merely echoed its input could not pass for one
+// that sorts.
+const mockSkills = [
+  { title: 'React', competency: 3, category: ['Web'] },
+  { title: 'JavaScript', competency: 4, category: ['Lang', 'Web'] },
+  { title: 'PyTorch', competency: 4, category: ['ML'] },
+  { title: 'TypeScript', competency: 5, category: ['Lang', 'Web'] },
+  { title: 'Python', competency: 5, category: ['Lang', 'ML'] },
 ];
 
-const mockSkills = [
-  { title: 'Python', competency: 5, category: ['Languages', 'ML Engineering'] },
-  {
-    title: 'TypeScript',
-    competency: 5,
-    category: ['Languages', 'Web Development'],
-  },
-  {
-    title: 'JavaScript',
-    competency: 4,
-    category: ['Languages', 'Web Development'],
-  },
-  { title: 'PyTorch', competency: 4, category: ['ML Engineering'] },
-  { title: 'React', competency: 3, category: ['Web Development'] },
-];
+/** Each group's heading, then its skills. The tier in a tag is visually hidden. */
+function groupsIn(container: HTMLElement) {
+  return [...container.querySelectorAll('.skill-group')].map((group) => ({
+    name: group.querySelector('h3')?.textContent,
+    skills: [...group.querySelectorAll('.skill-tag')].map(
+      (tag) => tag.firstChild?.textContent,
+    ),
+  }));
+}
 
 describe('Skills', () => {
-  it('renders the skills section with title', () => {
-    render(<Skills skills={mockSkills} categories={mockCategories} />);
+  it('lists each skill under each of its categories, deepest first', () => {
+    const { container } = render(<Skills skills={mockSkills} />);
+
+    expect(groupsIn(container)).toEqual([
+      { name: 'Lang', skills: ['Python', 'TypeScript', 'JavaScript'] },
+      { name: 'ML', skills: ['Python', 'PyTorch'] },
+      { name: 'Web', skills: ['TypeScript', 'JavaScript', 'React'] },
+    ]);
+  });
+
+  it('states the tier of every tag as text', () => {
+    const web = mockSkills
+      .filter((skill) => skill.category.includes('Web'))
+      .map((skill) => ({ ...skill, category: ['Web'] }));
+    const { container } = render(<Skills skills={web} />);
 
     expect(
-      screen.getByRole('heading', { name: /skills/i }),
-    ).toBeInTheDocument();
+      [...container.querySelectorAll('.skill-tag')].map(
+        (tag) => tag.textContent,
+      ),
+    ).toEqual([
+      'TypeScript, deep knowledge',
+      'JavaScript, working knowledge',
+      'React, familiarity',
+    ]);
   });
 
-  it('renders category filter buttons including All', () => {
-    render(<Skills skills={mockSkills} categories={mockCategories} />);
+  // `/resume.json` publishes the same list, and the résumé must not disagree
+  // with itself.
+  it('lists the real data in the groups and order /resume.json publishes', () => {
+    const { container } = render(<Skills skills={skills} />);
 
-    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Languages' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'ML Engineering' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Web Development' }),
-    ).toBeInTheDocument();
-  });
-
-  it('shows all skills by default', () => {
-    render(<Skills skills={mockSkills} categories={mockCategories} />);
-
-    // Skills may appear in multiple groups if they belong to multiple categories
-    expect(screen.getAllByText('Python').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('TypeScript').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('JavaScript').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('PyTorch').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('React').length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('filters skills when category button is clicked', () => {
-    render(<Skills skills={mockSkills} categories={mockCategories} />);
-
-    const mlButton = screen.getByRole('button', { name: 'ML Engineering' });
-    fireEvent.click(mlButton);
-
-    // Should show ML Engineering skills
-    expect(screen.getByText('Python')).toBeInTheDocument();
-    expect(screen.getByText('PyTorch')).toBeInTheDocument();
-
-    // Should not show non-ML skills
-    expect(screen.queryByText('React')).not.toBeInTheDocument();
-  });
-
-  it('shows all skills when clicking category again (toggle off)', () => {
-    render(<Skills skills={mockSkills} categories={mockCategories} />);
-
-    const mlButton = screen.getByRole('button', { name: 'ML Engineering' });
-    fireEvent.click(mlButton);
-    fireEvent.click(mlButton);
-
-    // All skills should be visible again (may appear in multiple groups)
-    expect(screen.getAllByText('Python').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('React').length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('sets aria-pressed on active category button', () => {
-    render(<Skills skills={mockSkills} categories={mockCategories} />);
-
-    const languagesButton = screen.getByRole('button', { name: 'Languages' });
-    expect(languagesButton).toHaveAttribute('aria-pressed', 'false');
-
-    fireEvent.click(languagesButton);
-    expect(languagesButton).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('displays skills grouped by category', () => {
-    render(<Skills skills={mockSkills} categories={mockCategories} />);
-
-    // Should have group titles
-    const groupTitles = document.querySelectorAll('.skill-group-title');
-    expect(groupTitles.length).toBeGreaterThan(0);
-  });
-
-  it('sorts skills by competency (highest first)', () => {
-    render(<Skills skills={mockSkills} categories={mockCategories} />);
-
-    // Filter to Languages to check sorting
-    fireEvent.click(screen.getByRole('button', { name: 'Languages' }));
-
-    const skillTags = document.querySelectorAll('.skill-tag-name');
-    const skillNames = Array.from(skillTags).map((el) => el.textContent);
-
-    // Python (5) and TypeScript (5) should come before JavaScript (4)
-    const jsIndex = skillNames.indexOf('JavaScript');
-    const pythonIndex = skillNames.indexOf('Python');
-    expect(pythonIndex).toBeLessThan(jsIndex);
+    expect(groupsIn(container)).toEqual(
+      buildJsonResume().skills.map((group) => ({
+        name: group.name,
+        skills: group.keywords,
+      })),
+    );
   });
 });

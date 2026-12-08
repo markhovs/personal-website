@@ -1,65 +1,38 @@
-import { MetadataRoute } from 'next';
+import type { MetadataRoute } from 'next';
 
+import routes from '@/data/routes';
 import { getAllPosts } from '@/lib/posts';
-import { SITE_URL } from '@/lib/utils';
+import { canonicalPostUrl, SITE_URL } from '@/lib/utils';
 
 export const dynamic = 'force-static';
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const currentDate = new Date();
+type CrawlHints = Pick<
+  MetadataRoute.Sitemap[number],
+  'changeFrequency' | 'priority'
+>;
 
-  // Generate entries for blog posts
-  const posts = getAllPosts();
-  const postEntries: MetadataRoute.Sitemap = posts.map((post) => ({
-    url: `${SITE_URL}/writing/${post.slug}/`,
-    lastModified: new Date(post.date),
+/** A page is monthly at 0.8 unless it is listed here. */
+const CRAWL_HINTS: Record<string, CrawlHints> = {
+  '/': { priority: 1 },
+  '/writing': { changeFrequency: 'weekly' },
+  '/stats': { changeFrequency: 'weekly', priority: 0.5 },
+  '/contact': { changeFrequency: 'yearly', priority: 0.5 },
+};
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  const pages: MetadataRoute.Sitemap = routes.map(({ path }) => ({
+    // `trailingSlash: true` exports every page as a directory.
+    url: `${SITE_URL}${path.endsWith('/') ? path : `${path}/`}`,
+    changeFrequency: 'monthly',
+    priority: 0.8,
+    ...CRAWL_HINTS[path],
+  }));
+  const posts: MetadataRoute.Sitemap = getAllPosts().map((post) => ({
+    url: canonicalPostUrl(post.slug),
+    lastModified: new Date(post.updated ?? post.date),
     changeFrequency: 'monthly',
     priority: 0.6,
   }));
 
-  return [
-    {
-      url: SITE_URL,
-      lastModified: currentDate,
-      changeFrequency: 'monthly',
-      priority: 1,
-    },
-    {
-      url: `${SITE_URL}/about/`,
-      lastModified: currentDate,
-      changeFrequency: 'monthly',
-      priority: 0.8,
-    },
-    {
-      url: `${SITE_URL}/resume/`,
-      lastModified: currentDate,
-      changeFrequency: 'monthly',
-      priority: 0.8,
-    },
-    {
-      url: `${SITE_URL}/projects/`,
-      lastModified: currentDate,
-      changeFrequency: 'monthly',
-      priority: 0.8,
-    },
-    {
-      url: `${SITE_URL}/writing/`,
-      lastModified: currentDate,
-      changeFrequency: 'weekly',
-      priority: 0.8,
-    },
-    {
-      url: `${SITE_URL}/stats/`,
-      lastModified: currentDate,
-      changeFrequency: 'weekly',
-      priority: 0.5,
-    },
-    {
-      url: `${SITE_URL}/contact/`,
-      lastModified: currentDate,
-      changeFrequency: 'yearly',
-      priority: 0.5,
-    },
-    ...postEntries,
-  ];
+  return [...pages, ...posts];
 }

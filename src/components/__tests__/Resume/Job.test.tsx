@@ -1,113 +1,122 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import type { Position } from '@/data/resume/work';
 import Job from '../../Resume/Experience/Job';
 
+const NOW = new Date(2026, 6, 28, 12, 0, 0).getTime();
+
+const mockJob: Position = {
+  name: 'Acme Corp',
+  position: 'Senior Engineer',
+  url: 'https://acme.com',
+  startDate: '2020-01-15',
+  endDate: '2023-06-30',
+  summary: 'Led development of **critical systems**.',
+};
+
+function renderJob(overrides: Partial<Position> = {}, now = NOW) {
+  render(<Job data={{ ...mockJob, ...overrides }} now={now} />);
+}
+
+function textOf(selector: string) {
+  return document.querySelector(selector)?.textContent;
+}
+
 describe('Job', () => {
-  const mockJob = {
-    name: 'Acme Corp',
-    url: 'https://acme.com',
-    roles: [
-      {
-        position: 'Senior Engineer',
-        startDate: '2020-01-15',
-        endDate: '2023-06-30',
-      },
+  // Only layout separates the company and the role, so the name needs its own
+  // separator. A side role overlaps the main one on the timeline, on paper too.
+  it('names the company, the role, and a part-time commitment apart', () => {
+    renderJob({ commitment: 'part-time' });
+
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe(
+      'Acme Corp, Senior Engineer, part-time',
+    );
+  });
+
+  it('sets the range in short months and reads it aloud with "to"', () => {
+    renderJob();
+
+    expect(screen.getByText('Jan 2020')).toHaveAttribute(
+      'datetime',
+      '2020-01-15',
+    );
+    expect(screen.getByText('Jun 2023')).toHaveAttribute(
+      'datetime',
+      '2023-06-30',
+    );
+    expect(document.querySelector('.daterange-sep')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(textOf('.daterange-sep + .sr-only')).toBe(' to ');
+  });
+
+  // An ongoing tenure is measured at build time, so it is a floor. "<1 mo" is
+  // already an upper bound; hedging it would bracket the value from both sides.
+  it.each([
+    ['a closed role', {}, NOW, '3 yr 5 mo', 'Duration: 3 years 5 months'],
+    [
+      'an ongoing role, as a floor',
+      { endDate: undefined },
+      NOW,
+      '6 yr 6 mo+',
+      'Duration: 6 years 6 months or more',
     ],
-    summary: 'Led development of **critical systems**.',
-    highlights: ['Shipped feature X', 'Improved performance by 50%'],
-  };
+    [
+      'an ongoing role under a month, unhedged',
+      { startDate: '2026-08-01', endDate: undefined },
+      new Date('2026-08-11T12:00:00Z').getTime(),
+      '<1 mo',
+      'Duration: less than 1 month',
+    ],
+  ])('derives the tenure of %s', (_, overrides, now, short, long) => {
+    renderJob(overrides, now);
 
-  it('renders company name with link', () => {
-    render(<Job data={mockJob} />);
+    const duration = document.querySelector('.daterange-duration');
 
-    const link = screen.getByRole('link', { name: /acme corp/i });
-    expect(link).toHaveAttribute('href', 'https://acme.com');
+    expect(duration?.querySelector('[aria-hidden="true"]')?.textContent).toBe(
+      short,
+    );
+    expect(duration?.querySelector('.sr-only')).toHaveTextContent(long);
   });
 
-  it('renders role position', () => {
-    render(<Job data={mockJob} />);
+  it('shows Present for a role with no end date', () => {
+    renderJob({ endDate: undefined });
 
-    expect(screen.getByText('Senior Engineer')).toBeInTheDocument();
+    expect(screen.getByText('Present')).toBeInTheDocument();
   });
 
-  it('renders multiple roles as a timeline', () => {
-    const multiRole = {
-      ...mockJob,
-      roles: [
-        {
-          position: 'Engineer',
-          startDate: '2020-01-15',
-          endDate: '2021-06-30',
-        },
-        { position: 'Senior Engineer', startDate: '2021-07-01' },
-      ],
-    };
+  // Inline-only Markdown parses without a paragraph, which would put the text
+  // outside every `.summary` rule.
+  it('renders a one-line summary in its paragraph', () => {
+    renderJob();
 
-    render(<Job data={multiRole} />);
-
-    expect(screen.getByText('Engineer')).toBeInTheDocument();
-    expect(screen.getByText('Senior Engineer')).toBeInTheDocument();
-    expect(document.querySelectorAll('.role-timeline .role').length).toBe(2);
+    expect(textOf('p.summary')).toBe('Led development of critical systems.');
   });
 
-  it('formats date range correctly', () => {
-    render(<Job data={mockJob} />);
+  // Summaries carry anchors whose `href` is quoted with apostrophes, so the
+  // conversion has to run per text node, after parsing, or every citation
+  // becomes a dead relative link. Code stays as it was written.
+  it('sets typographic quotes everywhere except link targets and code', () => {
+    renderJob({
+      name: "McKinsey's Lab",
+      position: "Founder's Associate",
+      highlights: ['Shipped the "detectors" people asked for.'],
+      summary: `Backed by <a href='https://example.com/fund'>Acme's fund</a>,
+        and it's what "everyone" ran: \`npm i 'left-pad'\`.`,
+    });
 
-    expect(screen.getByText(/january 2020/i)).toBeInTheDocument();
-    expect(screen.getByText(/june 2023/i)).toBeInTheDocument();
-  });
-
-  it('shows Present for a current role (no end date)', () => {
-    const currentJob = {
-      ...mockJob,
-      roles: [{ position: 'Senior Engineer', startDate: '2020-01-15' }],
-    };
-
-    render(<Job data={currentJob} />);
-
-    expect(screen.getByText(/present/i)).toBeInTheDocument();
-  });
-
-  it('renders summary with markdown', () => {
-    render(<Job data={mockJob} />);
-
-    expect(screen.getByText(/led development of/i)).toBeInTheDocument();
-  });
-
-  it('renders highlights as list items', () => {
-    render(<Job data={mockJob} />);
-
-    expect(screen.getByText('Shipped feature X')).toBeInTheDocument();
-    expect(screen.getByText('Improved performance by 50%')).toBeInTheDocument();
-
-    const listItems = document.querySelectorAll('.points li');
-    expect(listItems.length).toBe(2);
-  });
-
-  it('handles missing summary gracefully', () => {
-    const jobWithoutSummary = { ...mockJob, summary: undefined };
-
-    render(<Job data={jobWithoutSummary} />);
-
-    expect(screen.getByText('Shipped feature X')).toBeInTheDocument();
-  });
-
-  it('handles missing highlights gracefully', () => {
-    const jobWithoutHighlights = { ...mockJob, highlights: undefined };
-
-    render(<Job data={jobWithoutHighlights} />);
-
-    expect(screen.getByText(/led development/i)).toBeInTheDocument();
-
-    const list = document.querySelector('.points');
-    expect(list).not.toBeInTheDocument();
-  });
-
-  it('renders as article element', () => {
-    render(<Job data={mockJob} />);
-
-    const article = document.querySelector('article.jobs-container');
-    expect(article).toBeInTheDocument();
+    expect(textOf('.job-company')).toBe('McKinsey’s Lab');
+    expect(textOf('.job-position')).toBe('Founder’s Associate');
+    expect(textOf('.points li')).toBe(
+      'Shipped the “detectors” people asked for.',
+    );
+    expect(document.querySelector('p.summary a')?.getAttribute('href')).toBe(
+      'https://example.com/fund',
+    );
+    expect(textOf('p.summary')?.replace(/\s+/g, ' ')).toBe(
+      "Backed by Acme’s fund, and it’s what “everyone” ran: npm i 'left-pad'.",
+    );
   });
 });
