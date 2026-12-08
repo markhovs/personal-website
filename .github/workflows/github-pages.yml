@@ -38,11 +38,12 @@ jobs:
           node-version-file: ".nvmrc"
           cache: "npm"
 
+      # No static_site_generator here: configure-pages cannot parse
+      # next.config.ts, so it writes a blank next.config.js that Next prefers,
+      # silently dropping trailingSlash and every other setting. The site is
+      # served from a custom domain root, so no basePath injection is needed.
       - name: Setup Pages
         uses: actions/configure-pages@v6
-        with:
-          # Automatically inject basePath in Next.js config
-          static_site_generator: next
 
       - name: Cache dependencies
         uses: actions/cache@v6
@@ -69,6 +70,12 @@ jobs:
         run: |
           if [ ! -d "out" ]; then
             echo "Error: 'out' directory not found. Static export failed."
+            exit 1
+          fi
+          # trailingSlash: true must emit route/index.html, which the sitemap
+          # and canonical URLs (/about/) rely on
+          if [ ! -f "out/about/index.html" ]; then
+            echo "Error: out/about/index.html missing; trailingSlash config was not applied."
             exit 1
           fi
           echo "Build successful. Generated $(find out -type f | wc -l) files."
