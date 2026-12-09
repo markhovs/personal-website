@@ -10,7 +10,7 @@
  */
 import { createHash } from 'node:crypto';
 
-/** The display face, shared by the icon monogram and the share cards. */
+/** The display face of the share cards. */
 export const DISPLAY_FONT = Object.freeze({
   name: 'Display',
   family: 'Inter',
