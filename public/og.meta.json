@@ -1,0 +1,92 @@
+{
+  "size": {
+    "width": 1200,
+    "height": 630
+  },
+  "fonts": [
+    {
+      "name": "Display",
+      "family": "Inter",
+      "weight": 500,
+      "style": "normal",
+      "url": "https://fonts.gstatic.com/s/inter/v20/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuI6fMZg.ttf",
+      "sha256": "8c883f63b2c4157d997319f2c8bc6995ed4357ef371940d31ca159004a4aae63"
+    },
+    {
+      "name": "Mono",
+      "family": "JetBrains Mono",
+      "weight": 500,
+      "style": "normal",
+      "url": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbY2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8-qxjPQ.ttf",
+      "sha256": "3386a05f6ece969e4537de6be894170d20558e82f7d56c8c5d332972ef172160"
+    },
+    {
+      "name": "Body",
+      "family": "Newsreader",
+      "weight": 400,
+      "style": "normal",
+      "url": "https://fonts.gstatic.com/s/newsreader/v26/cY9qfjOCX1hbuyalUrK49dLac06G1ZGsZBtoBCzBDXXD9JVF438weI_ADA.ttf",
+      "sha256": "b8f5e0a8bdd6a12c722ca5635d9da87e77ccbb2d0172112e34e00c4e55f2cd5a"
+    }
+  ],
+  "renderer": [
+    {
+      "name": "next",
+      "version": "16.5.1",
+      "integrity": "sha512-xGxfPz9+YECp/Cc9ayKaIYvAJ9QvsHIcI3EI2dffX0f4XRN6JJTOGuys7zZVvQPfYCC5turaww9qfpUjrhGCHw=="
+    },
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "integrity": "sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw=="
+    },
+    {
+      "name": "sharp",
+      "version": "0.35.6",
+      "integrity": "sha512-6MTx2/BiKtKIqmYG49Rovjaw9pSk/CM8w4Dy6gMCPFKw+ZpK/icwIJQnEGlkIzCR+HS4arUBzxNM6sE9CgNyeA=="
+    }
+  ],
+  "profile": {
+    "name": "Mark Hovsepyan",
+    "employer": "SAP Fioneer",
+    "focus": "Commercial lending and fintech products",
+    "countriesVisited": 19,
+    "computingSince": 2005,
+    "currentCity": "Munich"
+  },
+  "colors": {
+    "ink": "#292a2e",
+    "paper": "#f6f3ed",
+    "body": "#292a2e",
+    "graphite": "#646269",
+    "accent": "#404fa2",
+    "hairline": "rgba(35, 39, 46, 0.14)"
+  },
+  "generatorDigest": "fd97766aa992dcbdcc3603cd325a24d7d7b0cb7e127cb89297fcef1b9da6f30d",
+  "imageDigest": "51c7b4e0a41c961e4275530b5e61f443511ba072698e0f42bfb784d54cfbda53",
+  "posts": [
+    {
+      "slug": "hello-world",
+      "path": "/og/writing/hello-world.png",
+      "title": "Hello, world — the site is rebuilt",
+      "description": "A short note on rebuilding markhovs.com on a modern Next.js, TypeScript, and Tailwind stack.",
+      "date": "2026-06-28",
+      "dateLabel": "June 28, 2026",
+      "readout": [
+        {
+          "label": "Words",
+          "value": "84"
+        },
+        {
+          "label": "Unique external links",
+          "value": "0"
+        },
+        {
+          "label": "Reading time",
+          "value": "1 min"
+        }
+      ],
+      "imageDigest": "e351653cb8bf0de14c59620ff67f8bc11f6713158f11f796e06156436f676c3c"
+    }
+  ]
+}

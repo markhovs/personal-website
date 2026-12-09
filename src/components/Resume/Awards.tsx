@@ -1,15 +1,11 @@
 import type { Award } from '@/data/resume/awards';
+import { smartQuotes } from '@/lib/typography';
 
-interface AwardsProps {
-  data: Award[];
-}
-
-export default function Awards({ data }: AwardsProps) {
+export default function Awards({ data }: { data: Award[] }) {
   return (
     <div className="awards">
-      <div className="link-to" id="awards" />
-      <div className="title">
-        <h3>Awards</h3>
+      <div className="section-header">
+        <h2 className="section-heading">Awards</h2>
       </div>
       {data.map((award) => (
         <article
@@ -17,15 +13,20 @@ export default function Awards({ data }: AwardsProps) {
           key={`${award.title}-${award.event}`}
         >
           <header>
-            <h4 className="degree">
-              {award.url ? <a href={award.url}>{award.title}</a> : award.title}
-            </h4>
+            <h3 className="degree">
+              {award.url ? (
+                <a href={award.url}>{smartQuotes(award.title)}</a>
+              ) : (
+                smartQuotes(award.title)
+              )}
+            </h3>
             <p className="school">
-              {award.event}, <time dateTime={award.year}>{award.year}</time>
+              {smartQuotes(award.event)},{' '}
+              <time dateTime={award.year}>{award.year}</time>
             </p>
           </header>
           {award.description ? (
-            <p className="summary">{award.description}</p>
+            <p className="summary">{smartQuotes(award.description)}</p>
           ) : null}
         </article>
       ))}

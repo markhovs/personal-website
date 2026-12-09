@@ -3,151 +3,52 @@ import { describe, expect, it, vi } from 'vitest';
 
 import SlideMenu from '../../Template/SlideMenu';
 
+function menu(isOpen: boolean, onClose = vi.fn()) {
+  return (
+    <SlideMenu id="test-menu" isOpen={isOpen} onClose={onClose}>
+      <a href="/link1">Link 1</a>
+    </SlideMenu>
+  );
+}
+
+const dialog = () => document.getElementById('test-menu') as HTMLDialogElement;
+
+// The browser owns focus, inertness, and Escape for a modal dialog. These
+// cover what the component adds to it.
 describe('SlideMenu', () => {
-  const defaultProps = {
-    id: 'test-menu',
-    isOpen: false,
-    onClose: vi.fn(),
-    children: (
-      <>
-        <a href="/link1">Link 1</a>
-        <button type="button">Button</button>
-        <a href="/link2">Link 2</a>
-      </>
-    ),
-  };
+  it('opens as a modal dialog and closes when told to', () => {
+    const { rerender } = render(menu(false));
+    expect(dialog()).not.toHaveAttribute('open');
 
-  it('renders children content', () => {
-    render(<SlideMenu {...defaultProps} isOpen />);
+    rerender(menu(true));
+    expect(dialog()).toHaveAttribute('open');
 
-    expect(screen.getByText('Link 1')).toBeInTheDocument();
-    expect(screen.getByText('Button')).toBeInTheDocument();
-    expect(screen.getByText('Link 2')).toBeInTheDocument();
+    rerender(menu(false));
+    expect(dialog()).not.toHaveAttribute('open');
   });
 
-  it('applies open class when isOpen is true', () => {
-    render(<SlideMenu {...defaultProps} isOpen />);
-
-    const menu = screen.getByRole('dialog');
-    expect(menu).toHaveClass('slide-menu--open');
-  });
-
-  it('does not apply open class when closed', () => {
-    render(<SlideMenu {...defaultProps} isOpen={false} />);
-
-    const menu = screen.getByRole('dialog', { hidden: true });
-    expect(menu).not.toHaveClass('slide-menu--open');
-  });
-
-  it('applies right position by default', () => {
-    render(<SlideMenu {...defaultProps} isOpen />);
-
-    const menu = screen.getByRole('dialog');
-    expect(menu).toHaveClass('slide-menu--right');
-  });
-
-  it('applies left position when specified', () => {
-    render(<SlideMenu {...defaultProps} isOpen position="left" />);
-
-    const menu = screen.getByRole('dialog');
-    expect(menu).toHaveClass('slide-menu--left');
-  });
-
-  it('sets aria-hidden based on isOpen', () => {
-    const { rerender } = render(<SlideMenu {...defaultProps} isOpen={false} />);
-
-    const menu = screen.getByRole('dialog', { hidden: true });
-    expect(menu).toHaveAttribute('aria-hidden', 'true');
-
-    rerender(<SlideMenu {...defaultProps} isOpen />);
-    expect(menu).toHaveAttribute('aria-hidden', 'false');
-  });
-
-  it('calls onClose when overlay is clicked', () => {
+  it('reports a close the browser makes, as on Escape', () => {
     const onClose = vi.fn();
-    render(<SlideMenu {...defaultProps} isOpen onClose={onClose} />);
+    render(menu(true, onClose));
 
-    const overlay = document.querySelector('.slide-menu-overlay');
-    fireEvent.click(overlay!);
+    dialog().close();
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('calls onClose when Escape key is pressed', () => {
+  it('closes on a backdrop click, not on a click or drag from the sheet', () => {
     const onClose = vi.fn();
-    render(<SlideMenu {...defaultProps} isOpen onClose={onClose} />);
+    render(menu(true, onClose));
+    const link = screen.getByText('Link 1');
 
-    fireEvent.keyDown(document, { key: 'Escape' });
-
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not call onClose on Escape when closed', () => {
-    const onClose = vi.fn();
-    render(<SlideMenu {...defaultProps} isOpen={false} onClose={onClose} />);
-
-    fireEvent.keyDown(document, { key: 'Escape' });
-
+    // Pressed in the sheet and released over the backdrop: the click lands on
+    // their common ancestor, the dialog.
+    fireEvent.pointerDown(link);
+    fireEvent.click(dialog());
     expect(onClose).not.toHaveBeenCalled();
-  });
 
-  it('locks body scroll when open', () => {
-    render(<SlideMenu {...defaultProps} isOpen />);
-
-    expect(document.body.style.position).toBe('fixed');
-  });
-
-  it('unlocks body scroll when closed', () => {
-    const { rerender } = render(<SlideMenu {...defaultProps} isOpen />);
-
-    expect(document.body.style.position).toBe('fixed');
-
-    rerender(<SlideMenu {...defaultProps} isOpen={false} />);
-
-    expect(document.body.style.position).toBe('');
-  });
-
-  it('focuses first focusable element when opened', () => {
-    render(<SlideMenu {...defaultProps} isOpen />);
-
-    const firstLink = screen.getByText('Link 1');
-    expect(document.activeElement).toBe(firstLink);
-  });
-
-  it('traps focus within the menu', () => {
-    render(<SlideMenu {...defaultProps} isOpen />);
-
-    const lastLink = screen.getByText('Link 2');
-    const firstLink = screen.getByText('Link 1');
-
-    // Focus the last element and tab forward
-    lastLink.focus();
-    fireEvent.keyDown(screen.getByRole('dialog'), {
-      key: 'Tab',
-      shiftKey: false,
-    });
-
-    expect(document.activeElement).toBe(firstLink);
-  });
-
-  it('traps focus in reverse when shift-tabbing', () => {
-    render(<SlideMenu {...defaultProps} isOpen />);
-
-    const lastLink = screen.getByText('Link 2');
-
-    // First element is focused on open, shift-tab should go to last
-    fireEvent.keyDown(screen.getByRole('dialog'), {
-      key: 'Tab',
-      shiftKey: true,
-    });
-
-    expect(document.activeElement).toBe(lastLink);
-  });
-
-  it('has correct id attribute', () => {
-    render(<SlideMenu {...defaultProps} isOpen id="custom-menu" />);
-
-    const menu = screen.getByRole('dialog');
-    expect(menu).toHaveAttribute('id', 'custom-menu');
+    fireEvent.pointerDown(dialog());
+    fireEvent.click(dialog());
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

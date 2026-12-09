@@ -1,4 +1,4 @@
-export interface WritingItem {
+export interface WritingEntry {
   title: string;
   url: string;
   date: string;
@@ -6,6 +6,6 @@ export interface WritingItem {
 }
 
 // External articles and links. Internal blog posts live in content/writing/*.md.
-const data: WritingItem[] = [];
+const data: WritingEntry[] = [];
 
 export default data;

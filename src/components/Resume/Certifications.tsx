@@ -1,15 +1,11 @@
 import type { Certification } from '@/data/resume/certifications';
+import { smartQuotes } from '@/lib/typography';
 
-interface CertificationsProps {
-  data: Certification[];
-}
-
-export default function Certifications({ data }: CertificationsProps) {
+export default function Certifications({ data }: { data: Certification[] }) {
   return (
     <div className="certifications">
-      <div className="link-to" id="certifications" />
-      <div className="title">
-        <h3>Certifications &amp; Trainings</h3>
+      <div className="section-header">
+        <h2 className="section-heading">Certifications &amp; trainings</h2>
       </div>
       {data.map((cert) => (
         <article
@@ -17,11 +13,16 @@ export default function Certifications({ data }: CertificationsProps) {
           key={`${cert.title}-${cert.issuer}`}
         >
           <header>
-            <h4 className="degree">
-              {cert.link ? <a href={cert.link}>{cert.title}</a> : cert.title}
-            </h4>
+            <h3 className="degree">
+              {cert.link ? (
+                <a href={cert.link}>{smartQuotes(cert.title)}</a>
+              ) : (
+                smartQuotes(cert.title)
+              )}
+            </h3>
             <p className="school">
-              {cert.issuer}, <time dateTime={cert.year}>{cert.year}</time>
+              {smartQuotes(cert.issuer)},{' '}
+              <time dateTime={cert.year}>{cert.year}</time>
             </p>
           </header>
         </article>

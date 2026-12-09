@@ -1,24 +1,41 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
+import profile from '../../../data/profile.json';
 import EmailLink from '../../Contact/EmailLink';
+
+const [localPart] = profile.email.split('@');
+
+/** An address as a `mailto:` URL carries it. */
+const mailto = (address: string) => {
+  const [local, domain] = address.split('@');
+  return `${encodeURIComponent(local)}@${domain}`;
+};
+
+/** Far enough in to be typing out a long alias, past the opening holds. */
+const MID_ALIAS_MS = 9000;
+/** Longer than one full cycle of every message. */
+const FULL_CYCLE_MS = 120_000;
+
+function prefix() {
+  return document.querySelector('.contact-email-prefix')?.textContent;
+}
+
+function advance(ms: number) {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
 
 describe('EmailLink', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    // Mock matchMedia for reduced motion preference
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
-      value: vi.fn().mockImplementation((query) => ({
+      value: () => ({
         matches: false,
-        media: query,
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      })),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
     });
   });
 
@@ -26,135 +43,121 @@ describe('EmailLink', () => {
     vi.useRealTimers();
   });
 
-  it('renders the email domain', () => {
+  // Some joke aliases are not valid local-parts, and the alias changes twenty
+  // times a second, so the destination and the name stay fixed underneath it.
+  it('keeps a working link, named for its real address, through the animation', () => {
     render(<EmailLink />);
 
-    expect(screen.getByText('@markhovs.com')).toBeInTheDocument();
+    for (let elapsed = 0; elapsed < 60_000; elapsed += 250) {
+      advance(250);
+
+      const link = screen.getByRole('link', {
+        name: `Email ${profile.email}`,
+      });
+      expect(link).toHaveAttribute('href', `mailto:${mailto(profile.email)}`);
+    }
   });
 
-  it('renders as a link element', () => {
-    render(<EmailLink />);
+  // RFC 6068: unencoded, a `#` would start a fragment and a `?` the headers.
+  it('keeps reserved characters in the address it opens', async () => {
+    vi.resetModules();
+    vi.doMock('@/data/profile.json', () => ({
+      default: { ...profile, email: 'hi#notes?x@example.com' },
+    }));
+    const { default: ForkLink } = await import('../../Contact/EmailLink');
 
+    render(<ForkLink />);
+
+    expect(screen.getByRole('link')).toHaveAttribute(
+      'href',
+      'mailto:hi%23notes%3Fx@example.com',
+    );
+    vi.doUnmock('@/data/profile.json');
+  });
+
+  // An empty message for a single tick would snap the prefix back to the real
+  // address at every message boundary, a visible flicker.
+  it('opens on the real address, then never blanks or snaps back to it', () => {
+    render(<EmailLink />);
+    expect(prefix()).toBe(localPart);
+
+    let previous = prefix();
+
+    for (let elapsed = 0; elapsed < FULL_CYCLE_MS; elapsed += 50) {
+      advance(50);
+
+      const shown = prefix();
+      expect(shown).not.toBe('');
+
+      // The flash is a jump to the complete address from some other alias
+      // already several characters long.
+      if (previous !== localPart && (previous?.length ?? 0) > 1) {
+        expect(shown).not.toBe(localPart);
+      }
+
+      previous = shown;
+    }
+  });
+
+  it('pauses while hovered and picks up again afterwards', () => {
+    const { container } = render(<EmailLink />);
+    const wrapper = container.firstElementChild as HTMLElement;
+    advance(MID_ALIAS_MS);
+    const paused = prefix();
+
+    fireEvent.mouseEnter(wrapper);
+    advance(500);
+    expect(prefix()).toBe(paused);
+
+    fireEvent.mouseLeave(wrapper);
+    advance(500);
+    expect(prefix()).not.toBe(paused);
+  });
+
+  // The visible name of a focused link is the address it opens, and the
+  // pointer leaving does not restart the animation under keyboard focus.
+  it('shows and holds the real address while the link has focus', () => {
+    const { container } = render(<EmailLink />);
+    const wrapper = container.firstElementChild as HTMLElement;
     const link = screen.getByRole('link');
-    expect(link).toBeInTheDocument();
+    advance(MID_ALIAS_MS);
+    expect(prefix()).not.toBe(localPart);
+
+    act(() => link.focus());
+    fireEvent.mouseEnter(wrapper);
+    fireEvent.mouseLeave(wrapper);
+    advance(2000);
+    expect(prefix()).toBe(localPart);
+
+    act(() => link.blur());
+    advance(500);
+    expect(prefix()).not.toBe(localPart);
   });
 
-  it('animates through messages over time', async () => {
+  it('copies the real address whatever alias is showing', () => {
     render(<EmailLink />);
-
-    // Flush effects first
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    // Initial state shows 'hi' as default (accessibility: never show empty)
-    const prefix = document.querySelector('.contact-email-prefix');
-    expect(prefix?.textContent).toBe('hi');
-
-    // Advance through multiple messages to verify animation works
-    // Each message takes ~50 chars + 50 hold ticks at 50ms each
-    act(() => {
-      vi.advanceTimersByTime(10000); // Advance 10 seconds
-    });
-
-    // Animation should have progressed beyond 'hi'
-    // The component continues to animate through messages
-    expect(prefix).toBeInTheDocument();
-  });
-
-  it('pauses animation on mouse enter', async () => {
-    render(<EmailLink />);
-
-    const container = document.querySelector(
-      '.contact-email-container',
-    ) as HTMLElement;
-
-    // Let animation run a bit
-    act(() => {
-      vi.advanceTimersByTime(100);
-    });
-
-    const prefixBefore = document.querySelector(
-      '.contact-email-prefix',
-    )?.textContent;
-
-    // Pause on hover
-    fireEvent.mouseEnter(container);
-
-    // Advance time
-    act(() => {
-      vi.advanceTimersByTime(500);
-    });
-
-    const prefixAfter = document.querySelector(
-      '.contact-email-prefix',
-    )?.textContent;
-
-    // Should be the same since animation is paused
-    expect(prefixAfter).toBe(prefixBefore);
-  });
-
-  it('resumes animation on mouse leave', async () => {
-    render(<EmailLink />);
-
-    const container = document.querySelector(
-      '.contact-email-container',
-    ) as HTMLElement;
-
-    // Pause
-    fireEvent.mouseEnter(container);
-
-    act(() => {
-      vi.advanceTimersByTime(100);
-    });
-
-    // Resume
-    fireEvent.mouseLeave(container);
-
-    // Animation should be running again (no error)
-    act(() => {
-      vi.advanceTimersByTime(100);
-    });
-
-    expect(container).toBeInTheDocument();
-  });
-
-  it('generates valid mailto href for valid email prefixes', () => {
-    render(<EmailLink />);
-
-    // Advance time to get a valid email prefix
-    act(() => {
-      vi.advanceTimersByTime(150); // Type out 'hi'
-    });
-
+    advance(MID_ALIAS_MS);
     const link = screen.getByRole('link');
-    expect(link.getAttribute('href')).toBe('mailto:hi@markhovs.com');
+    window.getSelection()?.selectAllChildren(link);
+
+    const clipboardData = { setData: vi.fn() };
+    fireEvent.copy(link, { clipboardData });
+
+    expect(clipboardData.setData).toHaveBeenCalledWith(
+      'text/plain',
+      profile.email,
+    );
   });
 
-  it('has invalid class when email prefix is invalid', async () => {
-    render(<EmailLink />);
+  it('stays settled once the animation completes, even after a hover', () => {
+    const { container } = render(<EmailLink />);
+    const wrapper = container.firstElementChild as HTMLElement;
+    advance(FULL_CYCLE_MS);
 
-    // Run through messages until we hit an invalid one
-    // "but not this :(  " contains invalid characters
-    act(() => {
-      vi.advanceTimersByTime(50 * 200); // Advance through several messages
-    });
+    fireEvent.mouseEnter(wrapper);
+    fireEvent.mouseLeave(wrapper);
 
-    // Check if link has container (component should still render)
-    const container = document.querySelector('.contact-email-container');
-    expect(container).toBeInTheDocument();
-  });
-
-  it('loops messages when loopMessage is true', async () => {
-    render(<EmailLink loopMessage={true} />);
-
-    // Advance through all messages
-    act(() => {
-      vi.advanceTimersByTime(50 * 1000);
-    });
-
-    // Component should still be active and rendering
-    const container = document.querySelector('.contact-email-container');
-    expect(container).toBeInTheDocument();
+    // Leaving must not re-arm the interval on a finished animation.
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

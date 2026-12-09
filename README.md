@@ -29,11 +29,11 @@ npm run build        # static export to ./out
 
 ## Content
 
-Personal content lives in [`src/data/`](./src/data) (resume, projects, skills, courses, about, contact, stats) and blog posts in [`content/writing/*.md`](./content/writing). Most updates are data edits, not component changes.
+Personal content lives in [`src/data/`](./src/data) (`profile.json`, resume, projects, skills, about, contact) and blog posts in [`content/writing/*.md`](./content/writing). Most updates are data edits, not component changes.
 
 ## Deploy
 
-Pushing to `main` triggers `.github/workflows/github-pages.yml`, which builds the static export and publishes it to GitHub Pages. The custom domain is set via [`public/CNAME`](./public/CNAME) and the repo's Settings → Pages. The GA4 id is injected from the `NEXT_PUBLIC_GA_TRACKING_ID` repository variable.
+Pushing to `main` runs `.github/workflows/node.js.yml`. Its final job deploys to GitHub Pages only after every check passes: tests, the export verifier, size budgets, and the reflow check. `homepage` in `package.json` must match the Pages URL. The custom domain is set via [`public/CNAME`](./public/CNAME) and the repo's Settings → Pages. The GA4 id is injected from the `NEXT_PUBLIC_GA_TRACKING_ID` repository variable.
 
 ## Pulling upstream template updates
 
@@ -46,9 +46,11 @@ git log --oneline main..upstream/main          # review what changed upstream
 git merge upstream/main                         # then resolve conflicts
 ```
 
-Conflicts are expected only in the files customized here — mainly `src/data/*`,
-`public/CNAME`, site identity in `src/lib/utils.ts`, and analytics config.
-Alternatively, cherry-pick specific upstream commits instead of a full merge.
+Take upstream's engine, never its personal content (posts, images, talks,
+profile and résumé data), and keep the deliberate differences listed under
+**This Fork** in [`AGENTS.md`](./AGENTS.md). Land a sync through a pull request
+merged with **Create a merge commit**, never squash: the merge commit keeps
+upstream's history as a parent, so the next sync only covers what is new.
 
 ## Acknowledgements
 

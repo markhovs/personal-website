@@ -1,13 +1,16 @@
-export interface Route {
+import { AUTHOR_NAME } from '@/lib/utils';
+
+interface Route {
   label: string;
   path: string;
   index?: boolean;
+  primary?: boolean;
 }
 
 const routes: Route[] = [
   {
     index: true,
-    label: 'Mark Hovsepyan',
+    label: AUTHOR_NAME,
     path: '/',
   },
   {

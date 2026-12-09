@@ -1,88 +1,134 @@
 import { describe, expect, it } from 'vitest';
 
-import projects from '../projects';
+import projects, { archive, type Project, shipped } from '../projects';
+import work from '../resume/work';
+
+/** Complete register order: live first, then activity date, then title. */
+function compareActivity(a: Project, b: Project): number {
+  const liveOrder = Number(Boolean(b.ongoing)) - Number(Boolean(a.ongoing));
+  if (liveOrder !== 0) return liveOrder;
+
+  const dateOrder =
+    Date.parse(b.endDate ?? b.date) - Date.parse(a.endDate ?? a.date);
+  return dateOrder || a.title.localeCompare(b.title);
+}
+
+/** Throws on non-ISO strings; differs on dates such as `2026-02-31` that normalize. */
+function normalized(date: string): string {
+  return new Date(`${date}T00:00:00.000Z`).toISOString().slice(0, 10);
+}
+
+function numericClaims(value: string): string[] {
+  return (value.match(/\d[\d,]*(?:\.\d+)?(?:[KMB]\+?|%|-[A-Z])?\+?/gi) ?? [])
+    .map((claim) => claim.replaceAll(',', '').replace(/\+$/, '').toUpperCase())
+    .filter(Boolean);
+}
 
 describe('projects data', () => {
-  it('exports an array of projects', () => {
-    expect(Array.isArray(projects)).toBe(true);
-    expect(projects.length).toBeGreaterThan(0);
+  it('has unique titles', () => {
+    expect(new Set(projects.map((p) => p.title)).size).toBe(projects.length);
   });
 
-  it('each project has required properties', () => {
-    for (const project of projects) {
-      expect(project).toHaveProperty('title');
-      expect(project).toHaveProperty('image');
-      expect(project).toHaveProperty('date');
-      expect(project).toHaveProperty('desc');
+  it('uses valid dates, with an end after the start', () => {
+    for (const { title, date, endDate } of projects) {
+      expect(normalized(date), title).toBe(date);
 
-      expect(typeof project.title).toBe('string');
-      expect(typeof project.image).toBe('string');
-      expect(typeof project.date).toBe('string');
-      expect(typeof project.desc).toBe('string');
-    }
-  });
-
-  it('project titles are non-empty', () => {
-    for (const project of projects) {
-      expect(project.title.trim().length).toBeGreaterThan(0);
-    }
-  });
-
-  it('project descriptions are non-empty', () => {
-    for (const project of projects) {
-      expect(project.desc.trim().length).toBeGreaterThan(0);
-    }
-  });
-
-  it('image paths start with /', () => {
-    for (const project of projects) {
-      expect(project.image.startsWith('/')).toBe(true);
-    }
-  });
-
-  it('dates are valid date strings', () => {
-    for (const project of projects) {
-      const date = new Date(project.date);
-      expect(date.toString()).not.toBe('Invalid Date');
-    }
-  });
-
-  it('links are valid URLs when present', () => {
-    const urlRegex = /^https?:\/\/.+/;
-
-    for (const project of projects) {
-      if (project.link) {
-        expect(project.link).toMatch(urlRegex);
+      if (endDate) {
+        expect(normalized(endDate), title).toBe(endDate);
+        expect(Date.parse(endDate), title).toBeGreaterThan(Date.parse(date));
       }
     }
   });
 
-  it('tech is an array when present', () => {
+  // `ongoing` is what earns the amber "Present"; a finished thing cannot.
+  it('never marks an entry both ongoing and finished', () => {
     for (const project of projects) {
-      if (project.tech) {
-        expect(Array.isArray(project.tech)).toBe(true);
-        expect(project.tech.length).toBeGreaterThan(0);
+      if (project.ongoing) expect(project.endDate).toBeUndefined();
+    }
+  });
+
+  it('links over https with no embedded credentials', () => {
+    for (const { link, sourceRepository, title } of projects) {
+      for (const url of [link, sourceRepository]) {
+        if (!url) continue;
+
+        expect(new URL(url), title).toMatchObject({
+          protocol: 'https:',
+          username: '',
+          password: '',
+        });
       }
     }
   });
 
-  it('has unique project titles', () => {
-    const titles = projects.map((p) => p.title);
-    const uniqueTitles = new Set(titles);
-
-    expect(uniqueTitles.size).toBe(titles.length);
+  it.each([
+    ['shipped', shipped],
+    ['archive', archive],
+  ])('orders %s by most recent activity first', (_, group) => {
+    expect(group).toEqual([...group].sort(compareActivity));
   });
 
-  it('featured is boolean when present', () => {
-    for (const project of projects) {
-      if (project.featured !== undefined) {
-        expect(typeof project.featured).toBe('boolean');
+  /**
+   * A résumé-backed entry must agree with the role it names. This is a
+   * consistency gate, not proof of external truth or link health. A project may
+   * outlive the job, so only a declared project end date is compared.
+   */
+  describe('agreement with the résumé', () => {
+    const byName = new Map(work.map((position) => [position.name, position]));
+    const sourced = shipped
+      .filter((project) => project.sourceWork)
+      .map((project) => ({
+        project,
+        position: byName.get(project.sourceWork ?? ''),
+      }));
+
+    it('cites one source for each shipped entry and validates named roles', () => {
+      for (const project of shipped) {
+        expect(
+          Boolean(project.sourceWork) !== Boolean(project.sourceRepository),
+          project.title,
+        ).toBe(true);
       }
-    }
-  });
+      for (const { project, position } of sourced) {
+        expect(position, project.title).toBeDefined();
+      }
+      for (const project of archive) {
+        expect(project.sourceWork, project.title).toBeUndefined();
+        expect(project.sourceRepository, project.title).toBeUndefined();
+      }
+    });
 
-  it('has at least one featured project', () => {
-    const featured = projects.filter((p) => p.featured);
-    expect(featured.length).toBeGreaterThanOrEqual(1);
+    it('starts and ends when the résumé says it did', () => {
+      for (const { project, position } of sourced) {
+        expect(project.date, project.title).toBe(position?.startDate);
+        if (project.endDate) {
+          expect(project.endDate, project.title).toBe(position?.endDate);
+        }
+      }
+    });
+
+    it('keeps same-name project and résumé destinations aligned', () => {
+      for (const { project, position } of sourced) {
+        // A differently named entry may link to its own announcement.
+        if (project.title !== project.sourceWork) continue;
+        expect(project.link, project.title).toBe(position?.url);
+      }
+    });
+
+    it('quotes no figure the résumé does not already carry', () => {
+      for (const { project, position } of sourced) {
+        const record = new Set(numericClaims(JSON.stringify(position)));
+
+        for (const figure of numericClaims(project.desc)) {
+          expect(record, `${project.title}: "${figure}"`).toContain(figure);
+        }
+      }
+    });
+
+    it('compares numeric claims as complete tokens', () => {
+      const record = new Set(numericClaims('2026 1M+ 30+ 25% 1-N'));
+
+      expect(record).toEqual(new Set(['2026', '1M', '30', '25%', '1-N']));
+    });
   });
 });

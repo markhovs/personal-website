@@ -1,88 +1,48 @@
-import initialData from '../../data/stats/site';
+import { SOURCE_REPOSITORY } from '@/lib/source-repository';
+import { formatDate } from '@/lib/utils';
+import { countSourceLines } from '../../lib/loc';
 import Table from './Table';
 
-type GitHubCacheKey =
-  | 'stargazers_count'
-  | 'subscribers_count'
-  | 'forks'
-  | 'open_issues_count'
-  | 'pushed_at';
+const REPOSITORY = `https://github.com/${SOURCE_REPOSITORY}`;
 
-interface GitHubData {
-  stargazers_count: number;
-  subscribers_count: number;
-  forks: number;
-  open_issues_count: number;
-  pushed_at: string;
-}
-
-// Static fallback values used when GitHub API is unavailable
-// Updated: 2026-01-04 with current values
-const FALLBACK_DATA: GitHubData = {
-  stargazers_count: 1610,
-  subscribers_count: 23,
-  forks: 948,
-  open_issues_count: 1,
-  pushed_at: '2026-01-04T00:00:00Z',
-};
-
-/**
- * Fetch GitHub stats at build time.
- * Uses static fallback if API is unavailable (rate limit, offline, etc.)
- */
-async function fetchGitHubStats(): Promise<GitHubData> {
-  try {
-    const response = await fetch(
-      'https://api.github.com/repos/markhovs/personal-website',
-      {
-        headers: { Accept: 'application/vnd.github.v3+json' },
-        next: { revalidate: false },
-      },
-    );
-
-    if (!response.ok) {
-      console.warn(`GitHub API returned ${response.status}, using fallback`);
-      return FALLBACK_DATA;
-    }
-
-    const data = await response.json();
-    return {
-      stargazers_count: data.stargazers_count,
-      subscribers_count: data.subscribers_count,
-      forks: data.forks,
-      open_issues_count: data.open_issues_count,
-      pushed_at: data.pushed_at,
-    };
-  } catch (error) {
-    console.warn('Failed to fetch GitHub stats, using fallback:', error);
-    return FALLBACK_DATA;
-  }
+/** The locale is pinned so a published figure cannot depend on the build host. */
+function formatCount(count: number): string {
+  return count.toLocaleString('en-US');
 }
 
 /**
- * Site statistics component - fetches GitHub data at build time.
- * Server component, no client-side JavaScript shipped.
+ * Site statistics are fully server-rendered and add no client JavaScript.
+ *
+ * Mark's own selection: when the site last changed and what powers it.
+ * GitHub's stars, watchers, and forks are left out on purpose.
+ *
+ * "Last updated" is the build date, read in UTC: every push to `main`
+ * rebuilds and redeploys, so the build is when the site last changed, and no
+ * network request can fail it.
  */
-export default async function SiteStats() {
-  const githubData = await fetchGitHubStats();
-
-  // Apply formatting and resolve values - functions can't be serialized in RSC
-  const data = initialData.map((field) => {
-    const rawValue =
-      field.key && field.key in githubData
-        ? (githubData[field.key as GitHubCacheKey] ?? field.value)
-        : field.value;
-
-    // Apply format function if present, otherwise use raw value
-    const value = field.format ? field.format(rawValue) : rawValue;
-
-    // Return only serializable properties (no functions)
-    return {
-      label: field.label,
-      value,
-      link: field.link,
-    };
-  });
-
-  return <Table data={data} />;
+export default function SiteStats({
+  builtAt = new Date(),
+}: {
+  builtAt?: Date;
+}) {
+  return (
+    <Table
+      data={[
+        {
+          label: 'Last updated',
+          value: formatDate(builtAt.toISOString().slice(0, 10)),
+          link: `${REPOSITORY}/commits`,
+          linkLabel: 'commits',
+        },
+        {
+          label: 'Lines of TypeScript powering this site',
+          value: formatCount(countSourceLines()),
+          link: REPOSITORY,
+          linkLabel: 'on GitHub',
+        },
+        // Lint runs on every pull request and blocks the merge.
+        { label: 'Number of linter warnings', value: '0' },
+      ]}
+    />
+  );
 }

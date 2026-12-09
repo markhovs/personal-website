@@ -1,39 +1,72 @@
-import type { Metadata, Viewport } from 'next';
-import { Raleway, Source_Sans_3 } from 'next/font/google';
-import Script from 'next/script';
+import type { Metadata } from 'next';
 
-import { SiteSchema } from '@/components/Schema';
+import { SchemaGraph } from '@/components/Schema';
+import FragmentHistory from '@/components/Template/FragmentHistory';
 import GoogleAnalytics from '@/components/Template/GoogleAnalytics';
 import Navigation from '@/components/Template/Navigation';
 import ScrollToTop from '@/components/Template/ScrollToTop';
+import { sharedOpenGraph, sharedTwitter } from '@/lib/metadata';
+import { MAIN_CONTENT_ID, THEME_SCRIPT_ID } from '@/lib/page-ids';
+import { personNode, websiteNode } from '@/lib/schema';
 import {
-  AUTHOR_NAME,
-  SITE_DESCRIPTION,
-  SITE_IMAGE_DIMENSIONS,
-  SITE_IMAGE_PATH,
-  SITE_URL,
-  TWITTER_HANDLE,
-} from '@/lib/utils';
+  THEME_COLOR_TOKEN,
+  type ThemeColors,
+  themeInitScript,
+} from '@/lib/theme';
+import { readColorToken } from '@/lib/tokens';
+import { AUTHOR_NAME, SITE_DESCRIPTION, SITE_URL } from '@/lib/utils';
+import { inter, jetbrainsMono, newsreader } from './fonts';
 import './tailwind.css';
 
-const sourceSans = Source_Sans_3({
-  weight: ['400', '700'],
-  subsets: ['latin'],
-  variable: '--font-source-sans',
-  display: 'swap',
-  preload: true,
-  adjustFontFallback: true,
-});
+/**
+ * The colour immediately under the browser's own chrome, per theme, read from
+ * the stylesheets at build time rather than typed here so it cannot drift from
+ * the tokens: `--color-bg-alt`, the page and header background.
+ */
+const CHROME_COLORS: ThemeColors = {
+  light: readColorToken(THEME_COLOR_TOKEN, 'light'),
+  dark: readColorToken(THEME_COLOR_TOKEN, 'dark'),
+};
 
-const raleway = Raleway({
-  weight: ['400', '800'],
-  subsets: ['latin'],
-  variable: '--font-raleway',
-  display: 'swap',
-  preload: true,
-  adjustFontFallback: true,
-});
+/**
+ * The chrome colour for a visitor with no JavaScript, and for nobody else.
+ *
+ * `theme-color` paints the browser's own chrome — the Android address bar, the
+ * Safari toolbar — and cannot be styled, so it can only be scoped by
+ * `prefers-color-scheme`. Without the bootstrap that is exactly what the page
+ * follows: the `dark` variant in `app/tailwind.css` applies the dark theme on a
+ * dark-preferring device whenever `<html>` has no `data-theme`. So the pair
+ * below scopes each colour the same way, and the chrome matches the page.
+ * `app/__tests__/theme-color.test.ts` holds the two to the same condition.
+ *
+ * It lives in `<noscript>` because React must not own it. React re-creates its
+ * hoisted `<meta>` elements on every client-side navigation and matches them
+ * back up by `content`, `name`, `property`, `http-equiv` and `charset` — never
+ * `media` — so any React-rendered `theme-color` tag whose colour can equal a
+ * rendered theme will claim the script-owned tag instead and then destroy it on
+ * the next `<Link>` press. `<noscript>` puts the fallback exactly where it
+ * applies and nowhere React can reach.
+ *
+ * Interpolated straight into markup because `readColorToken` refuses anything
+ * that is not a literal colour, so the value cannot carry a quote or a tag.
+ */
+const NO_SCRIPT_THEME_COLOR = (['light', 'dark'] as const)
+  .map(
+    (scheme) =>
+      `<meta name="theme-color" content="${CHROME_COLORS[scheme]}" media="(prefers-color-scheme: ${scheme})">`,
+  )
+  .join('');
 
+/**
+ * The icon set and the web app manifest are not declared here. They come from
+ * Next's file conventions — `app/favicon.ico`, `app/icon.svg`,
+ * `app/apple-icon.png`, `app/manifest.json` — which emit their own `<link>`
+ * tags. Next adds content hashes to the icon URLs; the manifest remains
+ * `/manifest.json`. Declaring `metadata.icons` would *replace* the
+ * convention-derived links rather than add to them, the same way a route-level
+ * `openGraph` replaces the inherited one. The set is drawn from the MH logo
+ * vector, not generated; the manifest icons live in `public/images/icons/`.
+ */
 export const metadata: Metadata = {
   title: {
     default: AUTHOR_NAME,
@@ -42,59 +75,43 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   keywords: [
     AUTHOR_NAME,
-    'Software Engineer',
-    'Data Scientist',
-    'Data Engineering',
-    'Machine Learning',
-    'AUA',
+    'SAP Fioneer',
+    'Business Solution Consultant',
+    'financial services software',
+    'data science',
+    'machine learning',
+    'entrepreneurship',
     'TUM',
-    'Armenia',
+    'AUA',
+    'Munich',
   ],
   authors: [{ name: AUTHOR_NAME }],
   creator: AUTHOR_NAME,
   metadataBase: new URL(SITE_URL),
+  // The root is the origin of the share metadata, so it uses the same shared
+  // blocks as every other page rather than hand-writing a copy that can drift.
   openGraph: {
+    ...sharedOpenGraph,
     type: 'website',
-    locale: 'en_US',
     url: `${SITE_URL}/`,
-    siteName: AUTHOR_NAME,
     title: AUTHOR_NAME,
     description: SITE_DESCRIPTION,
-    images: [
-      {
-        url: SITE_IMAGE_PATH,
-        width: SITE_IMAGE_DIMENSIONS.width,
-        height: SITE_IMAGE_DIMENSIONS.height,
-        alt: AUTHOR_NAME,
-      },
-    ],
   },
   twitter: {
-    card: 'summary_large_image',
-    site: TWITTER_HANDLE,
-    creator: TWITTER_HANDLE,
+    ...sharedTwitter,
     title: AUTHOR_NAME,
     description: SITE_DESCRIPTION,
-    images: [SITE_IMAGE_PATH],
   },
+  // Only the snippet/preview hints are declared globally. `index, follow` is
+  // already the default, and emitting it here would contradict every page that
+  // sets `noindex`.
   robots: {
-    index: true,
-    follow: true,
     googleBot: {
-      index: true,
-      follow: true,
       'max-video-preview': -1,
       'max-image-preview': 'large',
       'max-snippet': -1,
     },
   },
-};
-
-export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
-  ],
 };
 
 export default function RootLayout({
@@ -105,22 +122,41 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${sourceSans.variable} ${raleway.variable}`}
+      className={`${inter.variable} ${newsreader.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>
-        {/* CSP-safe theme initialization - prevents flash on load */}
-        <Script id="theme-init" strategy="beforeInteractive">
-          {`(function(){try{var t=window.localStorage.getItem('theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t)}else if(window.matchMedia('(prefers-color-scheme:dark)').matches){document.documentElement.setAttribute('data-theme','dark')}else{document.documentElement.setAttribute('data-theme','light')}}catch(e){}})();`}
-        </Script>
-        <SiteSchema />
+        <noscript dangerouslySetInnerHTML={{ __html: NO_SCRIPT_THEME_COLOR }} />
+        {/* Theme bootstrap — prevents flash on load, stamps the *choice*
+            alongside the resolved theme so the header's theme control can
+            render its own state from the HTML instead of waiting for
+            hydration, and prepends the one `theme-color` tag that carries that
+            same theme. Built from the same constants the control uses.
+
+            A plain inline script, not `<Script strategy="beforeInteractive">`:
+            in the App Router that strategy serialises the body into
+            `self.__next_s` and Next's `appBootstrap` runs it once the client
+            chunks have loaded, which is long after first paint. Only a
+            parser-blocking script runs before the page is painted, which is
+            the entire point of this one. */}
+        <script
+          id={THEME_SCRIPT_ID}
+          dangerouslySetInnerHTML={{ __html: themeInitScript(CHROME_COLORS) }}
+        />
+        {/* Every route inherits these; page graphs reference them by `@id`. */}
+        <SchemaGraph nodes={[websiteNode(), personNode()]} />
       </head>
       <body>
+        {/* First focusable element on the page. The About and Resume pages
+            are thousands of pixels long, so tabbing past the nav to reach
+            content is otherwise the only route in. */}
+        <a href={`#${MAIN_CONTENT_ID}`} className="skip-link">
+          Skip to content
+        </a>
         <ScrollToTop />
-        <div className="site-wrapper">
-          <Navigation />
-          {children}
-        </div>
+        <FragmentHistory />
+        <Navigation />
+        {children}
         <GoogleAnalytics />
       </body>
     </html>

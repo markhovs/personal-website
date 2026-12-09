@@ -2,10 +2,32 @@
  * Shared utility functions and constants
  */
 
-// Site configuration
-export const SITE_URL = 'https://markhovs.com';
-export const AUTHOR_NAME = 'Mark Hovsepyan';
+import profile from '@/data/profile.json';
+import packageJson from '../../package.json';
+import { parseSiteUrl, prefixBasePath } from './site-url.mjs';
+
+const site = parseSiteUrl(packageJson.homepage);
+
+/**
+ * The public URL with no trailing slash, from `homepage` in `package.json`,
+ * base path included: `https://user.github.io/repo` on a project site.
+ */
+export const SITE_URL = site.siteUrl;
+
+/** `''` at a root URL, `/repo` on a project site. */
+export const BASE_PATH = site.basePath;
+
+/** A root-relative path for a raw `src` or `href`, which Next does not prefix. */
+export function withBasePath(path: string): string {
+  return prefixBasePath(BASE_PATH, path);
+}
+
+export const AUTHOR_NAME = profile.name;
 export const TWITTER_HANDLE = '@markhovs';
+/**
+ * The portrait. Used for JSON-LD `image`, where the value should be a picture
+ * of the person, not a designed card.
+ */
 export const SITE_IMAGE_PATH = '/images/me.jpg';
 export const SITE_IMAGE_DIMENSIONS = {
   width: 1200,
@@ -16,32 +38,12 @@ export const SITE_IMAGE_DIMENSIONS = {
 export const SITE_DESCRIPTION =
   'Builder and technology geek bridging engineering and business. Senior Business Solution Consultant at SAP Fioneer, Munich. Entrepreneur & lifelong learner.';
 
-// Image dimension constants
-export const AVATAR_SIZE = {
-  hero: 120,
-  footer: 80,
-  sidebar: 200,
-} as const;
-
-export const PROJECT_IMAGE = {
-  width: 600,
-  height: 400,
-} as const;
-
 // Skill competency
 export const MAX_COMPETENCY = 5;
 
-/**
- * Formats a date string to a human-readable format.
- * Parses as UTC to avoid timezone shifts.
- */
-export function formatDate(dateStr: string): string {
-  if (!dateStr) return '';
-  // Parse as UTC to avoid timezone shifts
-  const date = new Date(`${dateStr}T12:00:00`);
-  return date.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+/** A post's canonical URL, with the trailing slash the export writes. */
+export function canonicalPostUrl(slug: string): string {
+  return `${SITE_URL}/writing/${slug}/`;
 }
+
+export { formatDate, formatMonthYear } from './dates.mjs';

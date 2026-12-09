@@ -1,8 +1,10 @@
+import profile from './profile.json';
+
 export const aboutMarkdown = `# Intro
 
 I'm Mark, a builder by nature. I've always written software and geeked out over technology, and over the years I've grown into the space where engineering meets product and business. I don't like putting myself in a box: I optimize for learning, creativity, and perspective, and I stay endlessly curious. Engineer, entrepreneur, and lifelong learner. If any of that resonates, or you just want to build something, feel free to get in touch.
 
-# Some History
+# Some history
 
 - I was bilingual by age 2, native in Armenian and Russian. English came next in elementary school, though, like every Armenian, I learned as much of it from the obligatory relatives in the US as from any classroom. Adding a new language every few years became a habit I never shook.
 - Gaming entered my life the day my parents brought home a Sega Mega Drive. Sonic the Hedgehog made me a retro gamer by default, which is probably why I still love old games. I beat it cover to cover at 6, then graduated to more modern titles.
@@ -16,15 +18,15 @@ I'm Mark, a builder by nature. I've always written software and geeked out over 
 - My second website actually had a reason to exist: I'd been handed full responsibility for our guinea pig, so I built my own source of truth for keeping it alive. The result was a guinea pig encyclopedia, scraped from a dozen fan sites and a full night of googling "free hosting service." Another horrible website, but I walked away knowing what my classmates didn't, that deploying one isn't dark magic. You're looking at a more recent attempt.
 - Around 14, RPGs took over: Skyrim, Fallout, and Dark Souls hit me like an awakening, and I fell hard. After beating them a few times each I started modding, and Skyrim modding became a bit of an unhealthy habit. When I couldn't find a mod for the niche I wanted, I built it myself: player homes, quest tweaks, full mechanics overhauls. Too shy to publish any of them on Nexusmods, but that rabbit hole is where I backed into scripting, and then real programming.
 - At 15 and 16, buried in university entrance exam prep, I hit a fork in the road. My family, especially my grandfather (a psychiatrist, the latest in a family line of them), expected me to go into medicine and carry on the tradition. Sorry, grandpa. I asked myself whether I'd rather treat patients or keep playing with technology, and the answer was embarrassingly obvious. That's how I landed at the [American University of Armenia](https://aua.am/), in Computer Science.
-- AUA turned into a wild ride. I went from wrestling with algorithms and calculus, to diving deep into cybersecurity and going through the obligatory "hacker" phase, to the moment AI stopped feeling like sci-fi and it clicked that I could actually train a model myself.
+- AUA, starting in 2015, turned into a wild ride. I went from wrestling with algorithms and calculus, to diving deep into cybersecurity and going through the obligatory "hacker" phase, to the moment AI stopped feeling like sci-fi and it clicked that I could actually train a model myself.
 - Outside of class, I threw myself into NGO work, mostly with the [European Youth Parliament](https://eyp.org/), where I went from participating in international forums to organizing them. It's also where my interdisciplinary streak first showed: I built an Android app for one of the forums. Its user base lasted only as long as the event, but it was my first published app with real users, and I was quietly proud of it.
-- AUA wrapped up with [Deepchar](https://deepchar.github.io/), my capstone and first real taste of machine learning research. Right around then, winning my first startup competition at 21 pulled me into my first founding experience, TutWiser.
-- Then COVID rearranged everything. My career went remote and I put education on pause, since studying online felt like a bad trade. When the tunnel finally showed some light, I tried starting an IoT master's in France, where I picked up French. The degree didn't stick, but the language did. So I applied for a [DAAD scholarship](https://www.daad.de/en/), won it, and moved to Germany to study at [TUM](https://www.tum.de/en/).
-- TUM was a whirlwind: I headed a department in the School of Management's student council, threw myself into clubs, and got deep into the [UnternehmerTUM](https://www.unternehmertum.de/) ecosystem, where I wrote my thesis as part of the [TUM Entrepreneurial Masterclass](https://www.unternehmertum.de/angebot/tum-entrepreneurial-masterclass), with a paper now on the way. Germany, naturally, added German, which finally brings the language count to five. From there I landed at [SAP Fioneer](https://www.sapfioneer.com), where I am now.
+- AUA wrapped up with [Deepchar](https://deepchar.github.io/), my capstone and first real taste of machine learning research. Right around then, in 2019, winning my first startup competition at 21 pulled me into my first founding experience, TutWiser.
+- Then, in 2020, COVID rearranged everything. My career went remote and I put education on pause, since studying online felt like a bad trade. When the tunnel finally showed some light, I tried starting an IoT master's in France, where I picked up French. The degree didn't stick, but the language did. So I applied for a [DAAD scholarship](https://www.daad.de/en/), won it, and moved to Germany to study at [TUM](https://www.tum.de/en/).
+- TUM, starting in 2022, was a whirlwind: I headed a department in the School of Management's student council, threw myself into clubs, and got deep into the [UnternehmerTUM](https://www.unternehmertum.de/) ecosystem, where I wrote my thesis as part of the [TUM Entrepreneurial Masterclass](https://www.unternehmertum.de/angebot/tum-entrepreneurial-masterclass), with a paper now on the way. Germany, naturally, added German, which finally brings the language count to five. From there I landed at [SAP Fioneer](https://www.sapfioneer.com), where I am now.
 
 A lot has happened in between, and even more since, but that's about as far as I'm willing to take the online version. Ask me in person for the rest.
 
-# I Like
+# I like
 
 - Basketball, Skiing, Sailing, Swimming, and Paddleboarding
 - The outdoors (hiking, biking, and traveling)
@@ -34,16 +36,16 @@ A lot has happened in between, and even more since, but that's about as far as I
 - [Gaming](https://steamcommunity.com/id/markhovs/) (video, board, and chess)
 - Philosophy, and the occasional YouTube rabbit hole
 
-# Travel / Geography
+# Travel / geography
 
 - I'm from Yerevan, Armenia, and I'm currently based in Munich, Germany.
 - In 2021 I moved to Belfort, France for a master's and lived there for a while.
 - Lately I've been roaming Europe, big cities, small towns, villages, forests, and castles, taking in the history and nature in equal measure.
-- That's around 15 countries so far, and I'm always eyeing the next one, with whole continents still on the list.
+- That's around ${profile.countriesVisited} countries so far, and I'm always eyeing the next one, with whole continents still on the list.
 - Moving abroad has been the defining chapter of my recent years. More travel notes to come.
 - I'll take a two-hour detour for a half-ruined castle and regret nothing.
 
-# Fun Facts
+# Fun facts
 
 - At least weekly, sometimes daily, I get the sudden urge to pick up something new (lately, producing electronic music). I keep a running Notion page of these "future passions," just in case I ever run out of hobbies.
 - I play Settlers of Catan on a set I 3D-printed myself.
@@ -53,7 +55,7 @@ A lot has happened in between, and even more since, but that's about as far as I
 - I'm a die-hard fan of The Lord of the Rings, and everything J. R. R. Tolkien.
 - If it weren't for Claude, I'd have been far too lazy to rebuild this whole site from scratch.
 
-# I Dream Of
+# I dream of
 
 - Continually improving.
 - Building things people actually use, and that outlast the hype.

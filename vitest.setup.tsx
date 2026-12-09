@@ -1,6 +1,6 @@
 import { cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { afterAll, afterEach, beforeAll, vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
 // Clean up DOM after each test
 afterEach(() => {
@@ -28,29 +28,28 @@ vi.mock('next/image', () => ({
 
 // Mock Next.js router
 vi.mock('next/navigation', () => ({
-  useRouter() {
-    return {
-      push: vi.fn(),
-      pathname: '/',
-      query: {},
-      asPath: '/',
-      prefetch: vi.fn(),
-    };
-  },
   usePathname() {
     return '/';
-  },
-  useSearchParams() {
-    return new URLSearchParams();
   },
 }));
 
 // Global test configuration
-global.ResizeObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}));
+global.ResizeObserver = class ResizeObserverMock {
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
+};
+
+// jsdom has no showModal() or close(). Open and close by the attribute, and
+// fire `close` as a browser does whenever a dialog closes.
+HTMLDialogElement.prototype.showModal ??= function showModal() {
+  this.setAttribute('open', '');
+};
+HTMLDialogElement.prototype.close ??= function close() {
+  if (!this.hasAttribute('open')) return;
+  this.removeAttribute('open');
+  this.dispatchEvent(new Event('close'));
+};
 
 // Mock window.scrollTo for jsdom
 Object.defineProperty(window, 'scrollTo', {
@@ -89,22 +88,4 @@ Object.defineProperty(window, 'localStorage', {
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: localStorageMock,
-});
-
-// Suppress console errors in tests unless needed
-const originalError = console.error;
-beforeAll(() => {
-  console.error = (...args: unknown[]) => {
-    if (
-      typeof args[0] === 'string' &&
-      args[0].includes('Warning: ReactDOM.render')
-    ) {
-      return;
-    }
-    originalError.call(console, ...args);
-  };
-});
-
-afterAll(() => {
-  console.error = originalError;
 });

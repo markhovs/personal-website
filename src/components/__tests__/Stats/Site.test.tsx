@@ -1,115 +1,55 @@
 import { render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-// Mock the fetch function
-const mockGitHubData = {
-  stargazers_count: 150,
-  subscribers_count: 15,
-  forks: 75,
-  open_issues_count: 3,
-  pushed_at: '2024-06-01T00:00:00Z',
-};
-
-// Must mock before importing the component
-vi.stubGlobal(
-  'fetch',
-  vi.fn(() =>
-    Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve(mockGitHubData),
-    }),
-  ),
-);
-
-// Import after mocking
 import Site from '../../Stats/Site';
 
+/** The value as a sighted reader sees it, without a link's hidden name. */
+function valueFor(label: string) {
+  const cell = screen
+    .getByText(label)
+    .closest('tr')
+    ?.querySelector('td')
+    ?.cloneNode(true) as HTMLElement | undefined;
+  for (const hidden of cell?.querySelectorAll('.sr-only') ?? []) {
+    hidden.remove();
+  }
+  return cell?.textContent;
+}
+
 describe('Site', () => {
-  beforeEach(() => {
-    vi.mocked(global.fetch).mockClear();
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('renders the site stats table', async () => {
-    const Component = await Site();
-    render(Component);
-
-    expect(screen.getByRole('table')).toBeInTheDocument();
-  });
-
-  it('displays static labels', async () => {
-    const Component = await Site();
-    render(Component);
-
-    expect(screen.getByText('Number of linter warnings')).toBeInTheDocument();
-    expect(
-      screen.getByText('Future passions queued on my Notion list'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Lines of TypeScript powering this website'),
-    ).toBeInTheDocument();
-  });
-
-  it('displays static values for non-GitHub stats', async () => {
-    const Component = await Site();
-    render(Component);
-
-    expect(
-      screen.getByText('Future passions queued on my Notion list'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Number of linter warnings')).toBeInTheDocument();
-    expect(
-      screen.getByText('Lines of TypeScript powering this website'),
-    ).toBeInTheDocument();
-  });
-
-  it('fetches GitHub data at build time', async () => {
-    await Site();
-
-    expect(global.fetch).toHaveBeenCalledWith(
-      'https://api.github.com/repos/markhovs/personal-website',
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          Accept: 'application/vnd.github.v3+json',
-        }),
-      }),
+  it('shows only the rows Mark chose, in order', () => {
+    const { container } = render(
+      <Site builtAt={new Date('2026-12-09T12:00:00Z')} />,
     );
-  });
 
-  it('has links for GitHub-sourced stats', async () => {
-    const Component = await Site();
-    render(Component);
-
-    const links = document.querySelectorAll(
-      'a[href="https://github.com/markhovs/personal-website/commits"]',
-    );
-    expect(links.length).toBeGreaterThan(0);
-  });
-
-  it('displays all expected stat categories', async () => {
-    const Component = await Site();
-    render(Component);
-
-    expect(screen.getByText('Last updated at')).toBeInTheDocument();
     expect(
-      screen.getByText('Lines of TypeScript powering this website'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Number of linter warnings')).toBeInTheDocument();
-    expect(
-      screen.getByText('Future passions queued on my Notion list'),
-    ).toBeInTheDocument();
+      [...container.querySelectorAll('tbody th')].map((th) => th.textContent),
+    ).toEqual([
+      'Last updated',
+      'Lines of TypeScript powering this site',
+      'Number of linter warnings',
+    ]);
   });
 
-  it('uses fallback data when fetch fails', async () => {
-    vi.mocked(global.fetch).mockRejectedValueOnce(new Error('Network error'));
+  it('dates the site by its build, in UTC', () => {
+    render(<Site builtAt={new Date('2026-12-09T23:30:00Z')} />);
 
-    const Component = await Site();
-    render(Component);
+    expect(valueFor('Last updated')).toBe('December 9, 2026');
+  });
 
-    // Should still render with fallback data
-    expect(screen.getByRole('table')).toBeInTheDocument();
+  it('counts the TypeScript rather than typing it', () => {
+    render(<Site />);
+
+    expect(
+      Number(
+        valueFor('Lines of TypeScript powering this site')?.replaceAll(',', ''),
+      ),
+    ).toBeGreaterThan(1000);
+  });
+
+  it('leaves out the GitHub counts', () => {
+    render(<Site />);
+
+    expect(screen.queryByText(/stars|watchers|forks/i)).toBeNull();
   });
 });
