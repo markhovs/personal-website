@@ -50,7 +50,9 @@ Take upstream's engine, never its personal content (posts, images, talks,
 profile and résumé data), and keep the deliberate differences listed under
 **This Fork** in [`AGENTS.md`](./AGENTS.md). Land a sync through a pull request
 merged with **Create a merge commit**, never squash: the merge commit keeps
-upstream's history as a parent, so the next sync only covers what is new.
+upstream's history as a parent, so the next sync only covers what is new. With
+Claude Code, ask it to sync with upstream: the `syncing-upstream-template`
+skill in `.claude/skills/` runs the whole procedure.
 
 ## Acknowledgements
 

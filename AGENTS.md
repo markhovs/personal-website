@@ -329,6 +329,8 @@ Built on [mldangelo/personal-site](https://github.com/mldangelo/personal-site) a
 - **Brand**: accent `#404fa2` (dark-mode steps derived in the same hue), MH logo icon set, `mh` header monogram.
 - **Windows**: tests also run locally on Windows; keep path handling separator-agnostic, and skip symlink cases on `win32`.
 
+To sync, use the `syncing-upstream-template` skill (`.claude/skills/syncing-upstream-template/`). Its `triage.mjs` is a read-only survey of what a merge would bring.
+
 ## Maintaining This Document
 
 When creating a PR, audit this file and make small, targeted improvements based on your learnings: new patterns discovered, outdated references, or missing guidance that would have helped. Write each entry as the rule and the trap behind it, in the present tense, and put it under the section it belongs to. Drop an entry when the code it describes is gone.
