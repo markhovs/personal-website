@@ -23,11 +23,9 @@ export const metadata: Metadata = {
 
 /**
  * "Notes & essays" stays off the homepage until there is enough writing to
- * fill it. With one post the section read as a stub under the hero, so it was
- * hidden on purpose (Dec 2026); /writing/ and the nav link still list every
- * post. It returns on its own once this many dated pieces exist: add posts to
- * content/writing/ or links to src/data/writing.ts. Lower the number to bring
- * it back sooner; 0 always shows it.
+ * fill it; /writing/ and the nav link still list every post. It appears once
+ * this many dated pieces exist in content/writing/ or src/data/writing.ts.
+ * Lower the number to show it sooner; 0 always shows it.
  */
 const HOME_WRITING_MIN = 3;
 

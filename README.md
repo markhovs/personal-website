@@ -35,23 +35,6 @@ Personal content lives in [`src/data/`](./src/data) (`profile.json`, resume, pro
 
 Pushing to `main` runs `.github/workflows/node.js.yml`. Its final job deploys to GitHub Pages only after every check passes: tests, the export verifier, size budgets, and the reflow check. `homepage` in `package.json` must match the Pages URL. The custom domain is set via [`public/CNAME`](./public/CNAME) and the repo's Settings → Pages. The GA4 id is injected from the `NEXT_PUBLIC_GA_TRACKING_ID` repository variable.
 
-## Pulling upstream template updates
-
-This repo tracks the upstream template via a git remote (this is **not** a GitHub fork — just a convenience remote, no dependency):
-
-```bash
-git remote add upstream https://github.com/mldangelo/personal-site.git   # one-time
-git fetch upstream
-git log --oneline main..upstream/main          # review what changed upstream
-git merge upstream/main                         # then resolve conflicts
-```
-
-Take upstream's engine, never its personal content (posts, images, talks,
-profile and résumé data), and keep the deliberate differences listed under
-**This Fork** in [`AGENTS.md`](./AGENTS.md). Land a sync through a pull request
-merged with **Create a merge commit**, never squash: the merge commit keeps
-upstream's history as a parent, so the next sync only covers what is new.
-
 ## Acknowledgements
 
 - Template by [@mldangelo](https://github.com/mldangelo): [mldangelo/personal-site](https://github.com/mldangelo/personal-site).

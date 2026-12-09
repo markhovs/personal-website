@@ -144,7 +144,7 @@ describe('AboutContent', () => {
     expect(undated.marker).toBeEmptyDOMElement();
   });
 
-  // This fork: an age stated after a link still reaches the gutter, and the
+  // An age stated after a link still reaches the gutter, and the
   // entry, link included, renders exactly as written.
   it('reads a marker that follows a link', () => {
     const { container } = render(

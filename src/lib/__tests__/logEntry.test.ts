@@ -68,7 +68,7 @@ describe('extractLogMarker', () => {
   });
 });
 
-describe('extractLogMarker, as this fork extends it', () => {
+describe('extractLogMarker, extended phrasings', () => {
   it.each([
     [
       'At 7 I got my own computer.',
@@ -152,7 +152,7 @@ describe('the about page log', () => {
     }
   });
 
-  it('reads the ages Mark wrote, wherever he wrote them', () => {
+  it('reads the ages the history states, wherever they appear', () => {
     expect(
       history.map((entry) => extractLogMarker(entry)?.age ?? '-').join(', '),
     ).toBe(
