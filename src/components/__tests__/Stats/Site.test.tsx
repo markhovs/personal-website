@@ -1,14 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const mockGitHubData = {
-  stargazers_count: 1663,
-  subscribers_count: 15,
-  forks: 75,
-};
-const fetchMock = vi.fn();
-
-vi.stubGlobal('fetch', fetchMock);
+import { describe, expect, it } from 'vitest';
 
 import Site from '../../Stats/Site';
 
@@ -25,75 +16,41 @@ function valueFor(label: string) {
   return cell?.textContent;
 }
 
-function counts() {
-  return ['GitHub stars', 'Watchers', 'Forks'].map(valueFor);
-}
-
-function respondWith(payload: unknown) {
-  return () =>
-    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => payload });
-}
-
 describe('Site', () => {
-  beforeEach(() => {
-    vi.stubEnv('GITHUB_TOKEN', undefined);
-    fetchMock.mockReset();
-    respondWith(mockGitHubData)();
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it('shows fetched counts, asking anonymously by default', async () => {
-    render(await Site());
-
-    expect(counts()).toEqual(['1,663', '15', '75']);
-    expect(fetchMock.mock.lastCall?.[1].headers).not.toHaveProperty(
-      'Authorization',
+  it('shows only the rows Mark chose, in order', () => {
+    const { container } = render(
+      <Site builtAt={new Date('2026-12-09T12:00:00Z')} />,
     );
+
+    expect(
+      [...container.querySelectorAll('tbody th')].map((th) => th.textContent),
+    ).toEqual([
+      'Last updated',
+      'Lines of TypeScript powering this site',
+      'Number of linter warnings',
+      'Future passions queued on my Notion list',
+    ]);
   });
 
-  it('sends a token when one is supplied', async () => {
-    vi.stubEnv('GITHUB_TOKEN', 'test-read-only-token');
-    await Site();
-    expect(fetchMock.mock.lastCall?.[1].headers).toMatchObject({
-      Authorization: 'Bearer test-read-only-token',
-    });
+  it('dates the site by its build, in UTC', () => {
+    render(<Site builtAt={new Date('2026-12-09T23:30:00Z')} />);
+
+    expect(valueFor('Last updated')).toBe('December 9, 2026');
   });
 
-  // Anonymous requests from CI are rate limited. Last-known counts are shown as
-  // floors rather than as fetched numbers, so the page stays true.
-  it.each<[string, () => void]>([
-    [
-      'the API refuses',
-      () =>
-        fetchMock.mockResolvedValueOnce(new Response(null, { status: 403 })),
-    ],
-    [
-      'the request fails outright',
-      () => fetchMock.mockRejectedValueOnce(new Error('Network error')),
-    ],
-    ['the payload is an empty object', respondWith({})],
-    // Every count shares one check, so the last key stands in for all three.
-    [
-      'a count is not a number',
-      respondWith({ ...mockGitHubData, forks: '12' }),
-    ],
-  ])('shows floors when %s', async (_, arrange) => {
-    fetchMock.mockReset();
-    arrange();
-    render(await Site());
+  it('counts the TypeScript rather than typing it', () => {
+    render(<Site />);
 
-    // The recorded counts in Site.tsx, floored to two significant figures.
-    expect(counts()).toEqual(['0+', '0+', '0+']);
+    expect(
+      Number(
+        valueFor('Lines of TypeScript powering this site')?.replaceAll(',', ''),
+      ),
+    ).toBeGreaterThan(1000);
   });
 
-  it('keeps zero counts as fetched data, not as a failure', async () => {
-    fetchMock.mockReset();
-    respondWith({ stargazers_count: 0, subscribers_count: 0, forks: 0 })();
-    render(await Site());
+  it('leaves out the GitHub counts', () => {
+    render(<Site />);
 
-    expect(counts()).toEqual(['0', '0', '0']);
+    expect(screen.queryByText(/stars|watchers|forks/i)).toBeNull();
   });
 });
