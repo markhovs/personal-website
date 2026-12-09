@@ -6,7 +6,7 @@ import {
   parser,
   RuleType,
 } from 'markdown-to-jsx/react';
-import { Children, type ReactNode } from 'react';
+import { Children, isValidElement, type ReactNode } from 'react';
 import SectionNav from '@/components/Template/SectionNav';
 import { createUniqueHeadingIds } from '@/lib/anchors';
 import { extractLogMarker } from '@/lib/logEntry';
@@ -34,10 +34,27 @@ const LOG_VARIANT = 'about-section--log';
  * the remainder is cut from the converted string rather than converted again
  * out of context.
  */
+/** The visible text of rendered Markdown, links included. */
+function textOf(node: ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  if (isValidElement<{ children?: ReactNode }>(node)) {
+    return textOf(node.props.children);
+  }
+  return '';
+}
+
 function LogEntry({ children }: { children?: ReactNode }) {
   const nodes = Children.toArray(children);
   const [first, ...rest] = nodes;
-  const extracted = typeof first === 'string' ? extractLogMarker(first) : null;
+  const lifted = typeof first === 'string' ? extractLogMarker(first) : null;
+
+  // This fork: a marker past the entry's first link ("…with [Deepchar], …
+  // at 21 …") is read from the whole text. Only a marker that leaves the
+  // prose whole is taken that way, so nothing is cut out of a link.
+  const whole = lifted ? null : extractLogMarker(textOf(nodes));
+  const extracted =
+    lifted ?? (whole && whole.rest === textOf(nodes) ? whole : null);
 
   if (!extracted) {
     return (
@@ -48,7 +65,7 @@ function LogEntry({ children }: { children?: ReactNode }) {
     );
   }
 
-  const markerRepeatsBody = extracted.rest === first;
+  const markerRepeatsBody = !lifted || extracted.rest === first;
 
   return (
     <li className="log-entry">
@@ -64,8 +81,14 @@ function LogEntry({ children }: { children?: ReactNode }) {
         ) : null}
       </span>
       <span className="log-entry-body">
-        {extracted.rest}
-        {rest}
+        {lifted ? (
+          <>
+            {lifted.rest}
+            {rest}
+          </>
+        ) : (
+          children
+        )}
       </span>
     </li>
   );

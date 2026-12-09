@@ -144,6 +144,33 @@ describe('AboutContent', () => {
     expect(undated.marker).toBeEmptyDOMElement();
   });
 
+  // This fork: an age stated after a link still reaches the gutter, and the
+  // entry, link included, renders exactly as written.
+  it('reads a marker that follows a link', () => {
+    const { container } = render(
+      <AboutContent
+        markdown={`# Some history
+
+- AUA wrapped up with [Deepchar](https://deepchar.github.io/). Winning a competition at 21 pulled me in.`}
+      />,
+    );
+    const entry = container.querySelector('.log-entry');
+
+    expect(entry?.querySelector('.log-entry-marker')).toHaveTextContent(
+      'Age 21',
+    );
+    expect(entry?.querySelector('.log-entry-marker')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(entry?.querySelector('.log-entry-body a')).toHaveTextContent(
+      'Deepchar',
+    );
+    expect(entry?.querySelector('.log-entry-body')?.textContent).toBe(
+      'AUA wrapped up with Deepchar. Winning a competition at 21 pulled me in.',
+    );
+  });
+
   // A heading renamed in the data without its `sectionVariants` key raises
   // nothing and quietly renders as a plain list.
   it('matches every real section to a layout, by its title as authored', () => {

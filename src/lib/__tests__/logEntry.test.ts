@@ -68,16 +68,85 @@ describe('extractLogMarker', () => {
   });
 });
 
+describe('extractLogMarker, as this fork extends it', () => {
+  it.each([
+    [
+      'At 7 I got my own computer.',
+      { age: 'Age 7', rest: 'I got my own computer.' },
+    ],
+    [
+      'At 15 and 16, buried in exam prep.',
+      { age: 'Age 15–16', rest: 'Buried in exam prep.' },
+    ],
+  ])('lifts %s', (text, marker) => {
+    expect(extractLogMarker(text)).toEqual(marker);
+  });
+
+  it.each([
+    ['Around 14, RPGs took over.', 'Age ~14'],
+    ['Six was also when school began.', 'Age 6'],
+    ['I was bilingual by age 2, native in two languages.', 'Age 2'],
+    ['Sonic hooked me. I beat it cover to cover at 6, then moved on.', 'Age 6'],
+  ])('keeps the prose and annotates %s', (text, age) => {
+    expect(extractLogMarker(text)).toEqual({ age, rest: text });
+  });
+
+  it.each([
+    'We met at 6:30 for the run.',
+    'I solved the cube at 3x3 speed.',
+    'The finish was at 50 miles.',
+    'Seven was the number on my jersey.',
+  ])('reads no age from %s', (text) => {
+    expect(extractLogMarker(text)).toBeNull();
+  });
+});
+
 describe('the about page log', () => {
   const history = sectionEntries('Some history');
 
   // Markers repeat only what an entry says: never an age or year it lacks.
   it('annotates history entries only with markers they state', () => {
+    const words = [
+      'zero',
+      'one',
+      'two',
+      'three',
+      'four',
+      'five',
+      'six',
+      'seven',
+      'eight',
+      'nine',
+      'ten',
+      'eleven',
+      'twelve',
+      'thirteen',
+      'fourteen',
+      'fifteen',
+      'sixteen',
+      'seventeen',
+      'eighteen',
+      'nineteen',
+    ];
+    const states = (entry: string, n: string) =>
+      new RegExp(`\\b(${n}|${words[Number(n)] ?? n})\\b`, 'i').test(entry);
+
     expect(history.length).toBeGreaterThan(0);
     for (const entry of history) {
       const { year, age } = extractLogMarker(entry) ?? {};
       if (year) expect(entry).toContain(year.split(/[–-]/)[0]);
-      if (age) expect(entry).toContain(age.replace(/^Age /, '').split('–')[0]);
+      if (age) {
+        const first = age.replace(/^Age ~?/, '').split('–')[0];
+        expect(states(entry, first), entry.slice(0, 40)).toBe(true);
+      }
     }
+  });
+
+  it('reads the ages Mark wrote, wherever he wrote them', () => {
+    expect(
+      history.map((entry) => extractLogMarker(entry)?.age ?? '-').join(', '),
+    ).toBe(
+      'Age 2, Age 6, Age 6, Age 7, -, -, -, -, -, -, Age ~14, Age 15–16, -, -, Age 21, -, -',
+    );
   });
 });

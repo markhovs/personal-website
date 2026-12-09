@@ -21,6 +21,14 @@ vi.mock('@/lib/writing', () => ({
       isExternal: true,
       source: 'Elsewhere',
     },
+    {
+      title: 'Third piece',
+      url: '/writing/third/',
+      date: '2026-01-05',
+      description: '',
+      isExternal: false,
+      source: 'On this site',
+    },
   ],
 }));
 
@@ -33,5 +41,42 @@ describe('homepage arrows', () => {
 
     expect(text(/Local essay/)).toMatch(/→$/);
     expect(text(/Remote article/)).toMatch(/↗ \(opens in a new tab\)$/);
+  });
+});
+
+describe('homepage writing section', () => {
+  it('shows once there are three dated pieces', () => {
+    render(<HomePage />);
+
+    expect(
+      screen.getByRole('heading', { name: /Notes & essays/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('stays hidden with fewer', async () => {
+    vi.resetModules();
+    vi.doMock('@/lib/writing', () => ({
+      getWritingItems: () => [
+        {
+          title: 'Only post',
+          url: '/writing/only/',
+          date: '2026-06-28',
+          description: '',
+          isExternal: false,
+          source: 'On this site',
+        },
+      ],
+    }));
+    try {
+      const { default: Page } = await import('../page');
+      render(<Page />);
+
+      expect(
+        screen.queryByRole('heading', { name: /Notes & essays/ }),
+      ).toBeNull();
+    } finally {
+      vi.doUnmock('@/lib/writing');
+      vi.resetModules();
+    }
   });
 });

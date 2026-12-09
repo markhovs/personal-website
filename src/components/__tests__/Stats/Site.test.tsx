@@ -28,7 +28,6 @@ describe('Site', () => {
       'Last updated',
       'Lines of TypeScript powering this site',
       'Number of linter warnings',
-      'Future passions queued on my Notion list',
     ]);
   });
 

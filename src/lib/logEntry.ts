@@ -36,13 +36,15 @@ const LEADING_PATTERNS: Array<{
   read: (match: RegExpMatchArray) => Pick<LogMarker, 'age' | 'year'>;
 }> = [
   // "At 14 - 17, I played a lot of video games." / "14 - 17, I played …"
+  // This fork also reads "At 15 and 16, …" and "At 15 to 16, …".
   {
-    pattern: /^(?:At\s+)?(\d{1,2})\s*[-–—]\s*(\d{1,2}),\s+/i,
+    pattern: /^(?:At\s+)?(\d{1,2})\s*(?:[-–—]|\band\b|\bto\b)\s*(\d{1,2}),\s+/i,
     read: (m) => ({ age: `Age ${m[1]}–${m[2]}` }),
   },
   // "At 7, I discovered the mini-games hidden in Microsoft Office."
+  // This fork also lifts "At 7 I got my own computer", with no comma.
   {
-    pattern: /^At\s+(\d{1,2}),\s+/i,
+    pattern: /^At\s+(\d{1,2}),?\s+(?=[A-Z])/i,
     read: (m) => ({ age: `Age ${m[1]}` }),
   },
   // "When I was 12, I set the all-time high record at my local laser tag …"
@@ -94,6 +96,62 @@ function openingSentence(text: string) {
   return end === -1 ? text : text.slice(0, end + 1);
 }
 
+/** Spelled-out ages, for openings such as "Six was also when …". */
+const AGE_WORDS: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+};
+
+/**
+ * Markers this fork reads but never lifts, because the wording carries
+ * meaning the gutter cannot: "Around 14," is approximate (the gutter says
+ * "~14"), and "Six was also when …" is built around its number.
+ */
+const KEPT_LEADING: Array<{
+  pattern: RegExp;
+  read: (match: RegExpMatchArray) => string | undefined;
+}> = [
+  {
+    pattern: /^(?:Around|About|Roughly)\s+(\d{1,2}),\s+/i,
+    read: (m) => `Age ~${m[1]}`,
+  },
+  {
+    pattern: /^([A-Za-z]+)\s+was\s+(?:also\s+)?(?:when|the\s+year)\b/i,
+    read: (m) => {
+      const age = AGE_WORDS[m[1].toLowerCase()];
+      return age ? `Age ${age}` : undefined;
+    },
+  },
+];
+
+/**
+ * An age stated anywhere in the entry with "at" or "by": "bilingual by age
+ * 2", "beat it cover to cover at 6", "a competition at 21". This fork's
+ * history mentions ages mid-entry, so ages (unlike years) are read past the
+ * opening sentence; the first one dates the entry. A clock time ("at 6:30"),
+ * a measure ("at 50 miles"), or a second number ("at 3x3", "at 6 - 7") is not
+ * an age.
+ */
+const ANYWHERE_AGE =
+  /\b(?:at|by)\s+(?:the\s+)?(?:age\s+(?:of\s+)?)?(\d{1,2})\b(?![:.,]?\d|\s*[-–—x×]\s*\d|\s*(?:%|am\b|pm\b|o'clock|months?|weeks?|days?|hours?|minutes?|seconds?|miles?|kilometers?|km\b|blocks?|percent\b|degrees?|of\b))/i;
+
 /**
  * Splits a temporal marker off a log entry, or reads one out of its prose.
  *
@@ -121,9 +179,19 @@ export function extractLogMarker(text: string): LogMarker | null {
     }
   }
 
+  for (const { pattern, read } of KEPT_LEADING) {
+    const match = text.match(pattern);
+    const age = match ? read(match) : undefined;
+    if (age) return { age, rest: text };
+  }
+
   const opening = openingSentence(text);
   const year = opening.match(INLINE_YEAR);
-  const age = opening.match(INLINE_AGE);
+  const anywhere = text.match(ANYWHERE_AGE);
+  // As with a lifted marker, a phrase with no sentence around it is not one.
+  const standsAlone =
+    anywhere && text.replace(anywhere[0], '').replace(/[\s,.;:]/g, '') === '';
+  const age = opening.match(INLINE_AGE) ?? (standsAlone ? null : anywhere);
 
   if (!year && !age) {
     return null;

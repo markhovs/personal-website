@@ -50,7 +50,7 @@
     "name": "Mark Hovsepyan",
     "employer": "SAP Fioneer",
     "focus": "Commercial lending and fintech products",
-    "countriesVisited": 15,
+    "countriesVisited": 19,
     "computingSince": 2005,
     "currentCity": "Munich"
   },
@@ -62,8 +62,8 @@
     "accent": "#404fa2",
     "hairline": "rgba(35, 39, 46, 0.14)"
   },
-  "generatorDigest": "6f85d91b63969f468a36d10c4fac72174d181e49e3de200293ca97fd0bc32545",
-  "imageDigest": "819933205d94c84b5a211460551578573147b6ffb3c1076f2b308af32b48b76d",
+  "generatorDigest": "fd97766aa992dcbdcc3603cd325a24d7d7b0cb7e127cb89297fcef1b9da6f30d",
+  "imageDigest": "51c7b4e0a41c961e4275530b5e61f443511ba072698e0f42bfb784d54cfbda53",
   "posts": [
     {
       "slug": "hello-world",

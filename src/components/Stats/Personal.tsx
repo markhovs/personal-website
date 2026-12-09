@@ -34,6 +34,7 @@ export default function PersonalStats() {
           value: String(profile.countriesVisited),
         },
         { label: 'Current city', value: profile.currentCity },
+        { label: 'Future passions queued on my Notion list', value: '47' },
       ]}
     />
   );
