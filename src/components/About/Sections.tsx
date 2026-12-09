@@ -47,14 +47,18 @@ function textOf(node: ReactNode): string {
 function LogEntry({ children }: { children?: ReactNode }) {
   const nodes = Children.toArray(children);
   const [first, ...rest] = nodes;
-  const lifted = typeof first === 'string' ? extractLogMarker(first) : null;
+  const read = typeof first === 'string' ? extractLogMarker(first) : null;
+  // A marker lifted out of the opening text edits the prose; keep that one.
+  const lifted = read && read.rest !== first ? read : null;
 
-  // This fork: a marker past the entry's first link ("…with [Deepchar], …
-  // at 21 …") is read from the whole text. Only a marker that leaves the
-  // prose whole is taken that way, so nothing is cut out of a link.
-  const whole = lifted ? null : extractLogMarker(textOf(nodes));
+  // This fork: otherwise the marker is read from the whole text, so one past
+  // the entry's first link ("…with [Deepchar], … at 21 …") reaches the gutter.
+  // Only a marker that leaves the prose whole is taken that way, so nothing
+  // is cut out of a link.
+  const text = textOf(nodes);
+  const whole = lifted ? null : extractLogMarker(text);
   const extracted =
-    lifted ?? (whole && whole.rest === textOf(nodes) ? whole : null);
+    lifted ?? (whole && whole.rest === text ? whole : null) ?? read;
 
   if (!extracted) {
     return (
@@ -65,7 +69,7 @@ function LogEntry({ children }: { children?: ReactNode }) {
     );
   }
 
-  const markerRepeatsBody = !lifted || extracted.rest === first;
+  const markerRepeatsBody = !lifted;
 
   return (
     <li className="log-entry">

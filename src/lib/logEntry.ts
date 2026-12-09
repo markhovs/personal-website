@@ -153,6 +153,13 @@ const ANYWHERE_AGE =
   /\b(?:at|by)\s+(?:the\s+)?(?:age\s+(?:of\s+)?)?(\d{1,2})\b(?![:.,]?\d|\s*[-–—x×]\s*\d|\s*(?:%|am\b|pm\b|o'clock|months?|weeks?|days?|hours?|minutes?|seconds?|miles?|kilometers?|km\b|blocks?|percent\b|degrees?|of\b))/i;
 
 /**
+ * This fork: a year set off by commas (", in 2019,") is written as a date for
+ * the entry, so it counts anywhere, unlike a year that merely appears in a
+ * later sentence ("I bought it in 1998.").
+ */
+const SET_OFF_YEAR = new RegExp(`,\\s+in\\s+(${YEAR_PATTERN.source}),`, 'i');
+
+/**
  * Splits a temporal marker off a log entry, or reads one out of its prose.
  *
  * Returns `null` when the entry carries no marker at all. Those entries keep
@@ -186,7 +193,7 @@ export function extractLogMarker(text: string): LogMarker | null {
   }
 
   const opening = openingSentence(text);
-  const year = opening.match(INLINE_YEAR);
+  const year = opening.match(INLINE_YEAR) ?? text.match(SET_OFF_YEAR);
   const anywhere = text.match(ANYWHERE_AGE);
   // As with a lifted marker, a phrase with no sentence around it is not one.
   const standsAlone =

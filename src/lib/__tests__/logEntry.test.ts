@@ -92,6 +92,16 @@ describe('extractLogMarker, as this fork extends it', () => {
   });
 
   it.each([
+    ['AUA, starting in 2015, turned into a wild ride.', { year: '2015' }],
+    [
+      'It ended well. Right around then, in 2019, a win at 21 pulled me in.',
+      { year: '2019', age: 'Age 21' },
+    ],
+  ])('reads a set-off year anywhere: %s', (text, marker) => {
+    expect(extractLogMarker(text)).toEqual({ ...marker, rest: text });
+  });
+
+  it.each([
     'We met at 6:30 for the run.',
     'I solved the cube at 3x3 speed.',
     'The finish was at 50 miles.',
