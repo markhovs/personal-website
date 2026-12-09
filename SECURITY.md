@@ -2,10 +2,9 @@
 
 ## Reporting a vulnerability
 
-Please report privately, through GitHub's
-[private vulnerability reporting](https://github.com/mldangelo/personal-site/security/advisories/new)
-or by email to [hi@mldangelo.com](mailto:hi@mldangelo.com), rather than in a
-public issue. Include the affected URL or file, steps to reproduce, and the
+Please report privately by email to
+[contact@markhovs.com](mailto:contact@markhovs.com), rather than in a public
+issue. Include the affected URL or file, steps to reproduce, and the
 impact you expect. A small proof of concept helps when it can be shared safely.
 Please allow time to investigate and fix the issue before disclosing it.
 
@@ -14,14 +13,14 @@ there is no guaranteed response time and no bug bounty.
 
 ## Scope
 
-This policy covers [mldangelo.com](https://mldangelo.com), this repository, and
+This policy covers [markhovs.com](https://markhovs.com), this repository, and
 the GitHub Actions workflows that build and deploy the site. Only the live site
 and the `main` branch are supported.
 
 The site is a static Next.js export hosted on GitHub Pages. It has no accounts,
 stores nothing a visitor submits, and offers visitors no way to publish
-content. Everything it serves is built from this public repository, its
-dependencies, and public data fetched during the build.
+content. Everything it serves is built from this public repository and its
+dependencies.
 
 ## What to report
 
