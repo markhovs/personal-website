@@ -406,10 +406,16 @@ a.project-entry:focus-visible .project-entry-external {
   gap: 0.1rem 1rem;
 }
 
+/* The same reading as `.daterange`, so a role's range spaces its dash alike. */
 .job-role-dates {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.4em;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  color: var(--color-fg-muted);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-fg-light);
 }
 
 /* The page's primary copy, so it is in ink. */
