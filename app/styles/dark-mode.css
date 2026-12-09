@@ -17,7 +17,6 @@
     --color-overlay-darker: rgba(0, 0, 0, 0.6);
 
     /* Links and filled controls keep separate, contrast-tested color pairs. */
-    /* Upstream's lightness steps, in the MH indigo hue. */
     --color-accent: #b8c0ee;
     --color-accent-hover: #d0d6f6;
 

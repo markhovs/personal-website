@@ -36,13 +36,13 @@ const LEADING_PATTERNS: Array<{
   read: (match: RegExpMatchArray) => Pick<LogMarker, 'age' | 'year'>;
 }> = [
   // "At 14 - 17, I played a lot of video games." / "14 - 17, I played …"
-  // This fork also reads "At 15 and 16, …" and "At 15 to 16, …".
+  // Also "At 15 and 16, …" and "At 15 to 16, …".
   {
     pattern: /^(?:At\s+)?(\d{1,2})\s*(?:[-–—]|\band\b|\bto\b)\s*(\d{1,2}),\s+/i,
     read: (m) => ({ age: `Age ${m[1]}–${m[2]}` }),
   },
   // "At 7, I discovered the mini-games hidden in Microsoft Office."
-  // This fork also lifts "At 7 I got my own computer", with no comma.
+  // Also "At 7 I got my own computer", with no comma.
   {
     pattern: /^At\s+(\d{1,2}),?\s+(?=[A-Z])/i,
     read: (m) => ({ age: `Age ${m[1]}` }),
@@ -120,7 +120,7 @@ const AGE_WORDS: Record<string, number> = {
 };
 
 /**
- * Markers this fork reads but never lifts, because the wording carries
+ * Markers read but never lifted, because the wording carries
  * meaning the gutter cannot: "Around 14," is approximate (the gutter says
  * "~14"), and "Six was also when …" is built around its number.
  */
@@ -143,7 +143,7 @@ const KEPT_LEADING: Array<{
 
 /**
  * An age stated anywhere in the entry with "at" or "by": "bilingual by age
- * 2", "beat it cover to cover at 6", "a competition at 21". This fork's
+ * 2", "beat it cover to cover at 6", "a competition at 21". The about page's
  * history mentions ages mid-entry, so ages (unlike years) are read past the
  * opening sentence; the first one dates the entry. A clock time ("at 6:30"),
  * a measure ("at 50 miles"), or a second number ("at 3x3", "at 6 - 7") is not
@@ -153,7 +153,7 @@ const ANYWHERE_AGE =
   /\b(?:at|by)\s+(?:the\s+)?(?:age\s+(?:of\s+)?)?(\d{1,2})\b(?![:.,]?\d|\s*[-–—x×]\s*\d|\s*(?:%|am\b|pm\b|o'clock|months?|weeks?|days?|hours?|minutes?|seconds?|miles?|kilometers?|km\b|blocks?|percent\b|degrees?|of\b))/i;
 
 /**
- * This fork: a year set off by commas (", in 2019,") is written as a date for
+ * A year set off by commas (", in 2019,") is written as a date for
  * the entry, so it counts anywhere, unlike a year that merely appears in a
  * later sentence ("I bought it in 1998.").
  */

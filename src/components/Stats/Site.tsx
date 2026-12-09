@@ -13,8 +13,7 @@ function formatCount(count: number): string {
 /**
  * Site statistics are fully server-rendered and add no client JavaScript.
  *
- * Mark's own selection: when the site last changed and what powers it.
- * GitHub's stars, watchers, and forks are left out on purpose.
+ * When the site last changed and what powers it.
  *
  * "Last updated" is the build date, read in UTC: every push to `main`
  * rebuilds and redeploys, so the build is when the site last changed, and no

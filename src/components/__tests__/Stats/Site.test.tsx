@@ -17,7 +17,7 @@ function valueFor(label: string) {
 }
 
 describe('Site', () => {
-  it('shows only the rows Mark chose, in order', () => {
+  it('shows the site rows, in order', () => {
     const { container } = render(
       <Site builtAt={new Date('2026-12-09T12:00:00Z')} />,
     );

@@ -51,7 +51,7 @@ function LogEntry({ children }: { children?: ReactNode }) {
   // A marker lifted out of the opening text edits the prose; keep that one.
   const lifted = read && read.rest !== first ? read : null;
 
-  // This fork: otherwise the marker is read from the whole text, so one past
+  // Otherwise the marker is read from the whole text, so one past
   // the entry's first link ("…with [Deepchar], … at 21 …") reaches the gutter.
   // Only a marker that leaves the prose whole is taken that way, so nothing
   // is cut out of a link.
